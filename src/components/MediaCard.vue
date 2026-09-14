@@ -15,16 +15,6 @@
     >
       <div class="card-content">
         <div class="card-left">
-          <div class="drag-handle">
-            <svg width="14" height="10" viewBox="0 0 14 10" fill="none">
-              <path
-                d="M0 1h14M0 5h14M0 9h14"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linecap="round"
-              />
-            </svg>
-          </div>
           <div class="media-info">
             <div class="media-title-row">
               <span class="type-badge" :class="`type-badge--${media.type}`">
@@ -207,7 +197,7 @@ function onIncrement() {
 function isInteractiveTarget(target: EventTarget | null) {
   const el = target as HTMLElement | null
   if (!el) return true
-  return !!el.closest('.drag-handle, .progress-ring-container, .action-btn, .delete-btn')
+  return !!el.closest('.progress-ring-container, .action-btn, .delete-btn')
 }
 
 function clearPressTimer() {
@@ -311,21 +301,6 @@ function confirmDelete() {
   gap: var(--spacing-sm);
   flex: 1;
   min-width: 0;
-}
-
-.drag-handle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  color: var(--color-text-tertiary);
-  cursor: grab;
-  flex-shrink: 0;
-}
-
-.drag-handle:active {
-  cursor: grabbing;
 }
 
 .media-info {

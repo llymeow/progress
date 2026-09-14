@@ -48,6 +48,8 @@ export default defineConfig({
     },
   },
   server: {
+    host: '127.0.0.1',
+    port: 5273,
     proxy: {
       // ✅ 开发时将 /api 请求代理到后端服务
       '/api': {

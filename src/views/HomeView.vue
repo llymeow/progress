@@ -109,27 +109,6 @@
         </button>
       </div>
 
-      <draggable
-        v-else-if="canDrag"
-        handle=".drag-handle"
-        animation="200"
-        v-model="currentStatusItems"
-        item-key="id"
-        @end="onDragEnd"
-        class="media-list"
-        :class="{ 'media-list--finished': activeStatus === 'finished' }"
-      >
-        <template #item="{ element }">
-          <MediaCard
-            :media="element"
-            @edit="openDialog"
-            @delete="deleteMediaById"
-            @increment="incrementProgress"
-            @status-change="changeMediaStatus"
-          />
-        </template>
-      </draggable>
-
       <div
         v-else
         class="media-list"
@@ -159,7 +138,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { showToast } from 'vant'
-import draggable from 'vuedraggable'
 import dayjs from 'dayjs'
 import {
   fetchMediaItems,
@@ -202,16 +180,11 @@ const statusCounts = computed(() => {
   return counts
 })
 
-const currentStatusItems = computed({
-  get: () =>
-    items.value
-      .filter((t) => t.status === activeStatus.value)
-      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-  set: (val: MediaItem[]) => {
-    const others = items.value.filter((t) => t.status !== activeStatus.value)
-    items.value = [...val, ...others]
-  },
-})
+const currentStatusItems = computed(() =>
+  items.value
+    .filter((t) => t.status === activeStatus.value)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+)
 
 const filteredItems = computed(() => {
   let list = currentStatusItems.value
@@ -224,13 +197,6 @@ const filteredItems = computed(() => {
   }
   return list
 })
-
-const canDrag = computed(
-  () =>
-    activeStatus.value !== 'finished' &&
-    activeTypeFilter.value === 'all' &&
-    !searchQuery.value.trim(),
-)
 
 const typeFilterChips = computed(() => {
   const statusItems = currentStatusItems.value
@@ -289,14 +255,6 @@ async function saveMedia(item: MediaItem) {
   }
 
   showDialog.value = false
-}
-
-async function onDragEnd() {
-  for (let i = 0; i < items.value.length; i++) {
-    const item = items.value[i]
-    item.order = i
-    await updateMediaItem({ ...item })
-  }
 }
 
 async function incrementProgress(item: MediaItem) {
@@ -593,9 +551,5 @@ async function deleteMediaById(id: string) {
 
 .media-list--finished {
   opacity: 0.6;
-}
-
-.media-list--finished :deep(.drag-handle) {
-  visibility: hidden;
 }
 </style>
