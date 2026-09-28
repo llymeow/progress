@@ -33,6 +33,13 @@
       <div class="version-list">
         <div class="version-item">
           <div class="version-header">
+            <span class="version-badge">v3.0.1</span>
+            <span class="version-date">26-09-28</span>
+          </div>
+          <p class="version-description">优化了新增数据时的默认状态和日期选择逻辑。</p>
+        </div>
+        <div class="version-item">
+          <div class="version-header">
             <span class="version-badge">v3.0.0</span>
             <span class="version-date">26-06-26</span>
           </div>

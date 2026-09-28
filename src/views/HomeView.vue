@@ -3,14 +3,14 @@
     <div class="page-header">
       <h1 class="page-title">我的书影音</h1>
       <button class="add-btn" type="button" aria-label="新增" @click="openDialog()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M12 5v14M5 12h14"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            />
-          </svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M12 5v14M5 12h14"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+        </svg>
       </button>
     </div>
 
@@ -69,7 +69,9 @@
           @click="activeStatus = tab.value"
         >
           {{ tab.label }}
-          <span v-if="statusCounts[tab.value]" class="tab-count">{{ statusCounts[tab.value] }}</span>
+          <span v-if="statusCounts[tab.value]" class="tab-count">{{
+            statusCounts[tab.value]
+          }}</span>
         </button>
       </div>
 
@@ -129,6 +131,8 @@
     <MediaDialog
       v-model:modelValue="showDialog"
       :media="editingItem"
+      :default-status="activeStatus"
+      :default-type="activeTypeFilter === 'all' ? 'tv' : activeTypeFilter"
       @submit="saveMedia"
       @cancel="showDialog = false"
     />
@@ -231,9 +235,7 @@ async function saveMedia(item: MediaItem) {
 
   const existing = item.id ? items.value.find((t) => t.id === item.id) : null
   const needsDateSort =
-    !existing ||
-    existing.startDate !== item.startDate ||
-    existing.status !== item.status
+    !existing || existing.startDate !== item.startDate || existing.status !== item.status
 
   if (item.id) {
     const res = await updateMediaItem(item)
@@ -258,9 +260,21 @@ async function saveMedia(item: MediaItem) {
 }
 
 async function incrementProgress(item: MediaItem) {
-  if (item.status !== 'watching' || item.done >= item.total) return
+  const isStarting = item.status === 'want'
+  if ((!isStarting && item.status !== 'watching') || item.done >= item.total) return
 
-  const updated: MediaItem = { ...item, done: item.done + 1 }
+  const updated: MediaItem = isStarting
+    ? applyMediaStatusChange({ ...item, done: 0 }, 'watching')
+    : { ...item }
+
+  if (isStarting && updated.type !== 'movie') {
+    updated.startDate = dayjs().format('YYYY-MM-DD')
+  }
+
+  if (updated.done + 1 < updated.total || !isStarting) {
+    updated.done++
+  }
+
   if (updated.done >= updated.total) {
     updated.status = 'finished'
     if (!updated.date) {
@@ -272,6 +286,11 @@ async function incrementProgress(item: MediaItem) {
   const index = items.value.findIndex((t) => t.id === item.id)
   if (index !== -1) {
     items.value[index] = res
+  }
+
+  if (isStarting) {
+    await applyDateSortAndSave()
+    activeStatus.value = 'watching'
   }
 
   if (res.status === 'finished') {

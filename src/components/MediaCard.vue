@@ -162,7 +162,7 @@ const percentage = computed(() => (props.media.total ? props.media.done / props.
 const strokeDashoffset = computed(() => circumference - percentage.value * circumference)
 
 const canIncrement = computed(
-  () => props.media.status === 'watching' && props.media.done < props.media.total,
+  () => props.media.status !== 'finished' && props.media.done < props.media.total,
 )
 
 function formatDate(date?: string | null) {

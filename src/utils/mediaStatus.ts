@@ -4,12 +4,15 @@ import { isWholeUnitType } from '@/types/media'
 
 export function applyMediaStatusChange(item: MediaItem, status: MediaStatus): MediaItem {
   const updated: MediaItem = { ...item, status }
+  if (updated.type === 'movie') {
+    updated.startDate = null
+  }
 
   if (status === 'want') {
     updated.done = 0
     updated.date = null
   } else if (status === 'watching') {
-    if (!updated.startDate) {
+    if (updated.type !== 'movie' && !updated.startDate) {
       updated.startDate = dayjs().format('YYYY-MM-DD')
     }
     if (isWholeUnitType(updated.type)) {

@@ -10,12 +10,7 @@
       <div class="dialog-content">
         <div class="form-section">
           <label class="form-label">名称</label>
-          <input
-            v-model="form.name"
-            class="form-input"
-            type="text"
-            placeholder="输入作品名称"
-          />
+          <input v-model="form.name" class="form-input" type="text" placeholder="输入作品名称" />
         </div>
 
         <div class="form-row">
@@ -159,7 +154,7 @@
         </div>
 
         <div class="form-row">
-          <div class="form-section half">
+          <div v-if="form.type !== 'movie'" class="form-section half">
             <label class="form-label">开始日期</label>
             <div class="date-field">
               <button type="button" class="date-picker-btn" @click="openDatePicker('start')">
@@ -196,7 +191,7 @@
             </div>
           </div>
 
-          <div class="form-section half">
+          <div class="form-section" :class="{ half: form.type !== 'movie' }">
             <label class="form-label">完成日期</label>
             <div class="date-field">
               <button type="button" class="date-picker-btn" @click="openDatePicker('end')">
@@ -268,6 +263,8 @@ import { applyMediaStatusChange } from '@/utils/mediaStatus'
 const props = defineProps<{
   modelValue: boolean
   media?: MediaItem | null
+  defaultStatus?: MediaStatus
+  defaultType?: MediaType
 }>()
 
 const emit = defineEmits(['update:modelValue', 'submit', 'cancel'])
@@ -300,7 +297,7 @@ watch(
           date: props.media.date ?? '',
         }
       } else {
-        resetForm()
+        resetForm(props.defaultStatus, props.defaultType)
       }
     }
   },
@@ -330,23 +327,32 @@ const healthColors = [
   { name: '粉色', value: '#ff2d55' },
 ]
 
-function resetForm() {
-  form.value = {
+function resetForm(status: MediaStatus = 'want', type: MediaType = 'comic') {
+  const initial: MediaItem = {
     id: '',
     name: '',
-    type: 'comic',
+    type,
     status: 'want',
-    total: defaultTotal('comic'),
+    total: defaultTotal(type),
     done: 0,
     color: '#007aff',
     startDate: dayjs().format('YYYY-MM-DD'),
-    date: '',
+    date: null,
+  }
+  const initialized = applyMediaStatusChange(initial, status)
+  form.value = {
+    ...initialized,
+    startDate: initialized.startDate ?? '',
+    date: initialized.date ?? '',
   }
 }
 
 function onTypeChange(type: MediaType) {
   form.value.type = type
   form.value.total = defaultTotal(type)
+  if (type === 'movie') {
+    form.value.startDate = ''
+  }
   if (isWholeUnitType(type)) {
     form.value.done = form.value.status === 'finished' ? 1 : 0
   } else if (form.value.done > form.value.total) {
@@ -450,7 +456,7 @@ function onSubmit() {
   }
   const payload: MediaItem = {
     ...form.value,
-    startDate: form.value.startDate || null,
+    startDate: form.value.type === 'movie' ? null : form.value.startDate || null,
     date: form.value.date || null,
   }
   emit('submit', payload)
