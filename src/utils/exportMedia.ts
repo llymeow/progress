@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 import type { MediaItem } from '@/types/media'
-import { MEDIA_TYPES, MEDIA_STATUSES } from '@/types/media'
+import { MEDIA_TYPES, MEDIA_STATUSES, getTvRegionLabel, normalizeAuthor } from '@/types/media'
 
 export const EXPORT_VERSION = 1
 export type ExportFormat = 'json' | 'csv'
@@ -83,7 +83,17 @@ export async function exportMediaAsJson(items: MediaItem[]): Promise<ExportResul
 }
 
 export async function exportMediaAsCsv(items: MediaItem[]): Promise<ExportResult> {
-  const headers = ['名称', '类型', '状态', '当前进度', '总量', '开始日期', '完成日期']
+  const headers = [
+    '名称',
+    '类型',
+    '状态',
+    '当前进度',
+    '总量',
+    '开始日期',
+    '完成日期',
+    '剧集分类',
+    '作者',
+  ]
   const rows = sortedItems(items).map((item) =>
     [
       item.name,
@@ -93,6 +103,8 @@ export async function exportMediaAsCsv(items: MediaItem[]): Promise<ExportResult
       item.total,
       item.startDate ?? '',
       item.date ?? '',
+      getTvRegionLabel(item) ?? '',
+      normalizeAuthor(item.type, item.author) ?? '',
     ]
       .map(escapeCsv)
       .join(','),
@@ -106,10 +118,7 @@ export async function exportMediaAsCsv(items: MediaItem[]): Promise<ExportResult
   )
 }
 
-export async function exportMedia(
-  items: MediaItem[],
-  format: ExportFormat,
-): Promise<ExportResult> {
+export async function exportMedia(items: MediaItem[], format: ExportFormat): Promise<ExportResult> {
   if (format === 'json') return exportMediaAsJson(items)
   return exportMediaAsCsv(items)
 }

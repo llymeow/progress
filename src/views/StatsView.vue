@@ -2,26 +2,36 @@
   <div class="stats-view">
     <div class="stats-header">
       <h1 class="page-title">统计</h1>
-      <p class="page-subtitle">我「看过」</p>
+      <button type="button" class="backup-btn" :disabled="savingPending" @click="showBackup = true">
+        备份
+      </button>
     </div>
 
-    <div class="summary-grid">
-      <div class="summary-card summary-card--primary">
-        <span class="summary-value">{{ summary.totalFinished }}</span>
-        <span class="summary-label">累计看过</span>
-      </div>
-      <div class="summary-card">
-        <span class="summary-value">{{ summary.thisMonth }}</span>
-        <span class="summary-label">本月</span>
-      </div>
-      <div class="summary-card">
-        <span class="summary-value">{{ summary.thisYear }}</span>
-        <span class="summary-label">今年</span>
-      </div>
-      <div class="summary-card">
-        <span class="summary-value">{{ summary.watching }}</span>
-        <span class="summary-label">在看</span>
-      </div>
+    <div class="stats-overview">
+      <dl class="summary-grid">
+        <div class="summary-card">
+          <dt class="summary-label">本月</dt>
+          <dd class="summary-value">{{ summary.thisMonth }}</dd>
+        </div>
+        <div class="summary-card summary-card--primary">
+          <dt class="summary-label">今年</dt>
+          <dd class="summary-value">{{ summary.thisYear }}</dd>
+        </div>
+        <div class="summary-card">
+          <dt class="summary-label">累计看过</dt>
+          <dd class="summary-value">{{ summary.totalFinished }}</dd>
+        </div>
+      </dl>
+      <button
+        v-if="summary.missingCompletionDate"
+        type="button"
+        class="summary-note"
+        :disabled="savingPending"
+        @click="showPending = true"
+      >
+        <span>待补完成日期 · {{ summary.missingCompletionDate }} 条</span>
+        <span>查看</span>
+      </button>
     </div>
 
     <div class="period-tabs">
@@ -43,25 +53,53 @@
       </button>
     </div>
 
+    <section
+      v-if="!loading && periodMode === 'month'"
+      class="trend-card"
+      aria-labelledby="monthly-trend-title"
+    >
+      <h2 id="monthly-trend-title" class="section-title">最近 6 个月</h2>
+      <div class="trend-months">
+        <button
+          v-for="month in recentMonths"
+          :key="month.key"
+          type="button"
+          class="trend-month"
+          :aria-label="`${month.label}，${month.total} 条`"
+          :aria-pressed="month.key === selectedMonth?.key"
+          @click="selectedMonthKey = month.key"
+        >
+          <span class="trend-count">{{ month.total }}</span>
+          <span class="trend-track" aria-hidden="true">
+            <span
+              class="trend-bar"
+              :style="{ height: `${(month.total / maxRecentTotal) * 100}%` }"
+            />
+          </span>
+          <span class="trend-label">{{ Number(month.key.slice(-2)) }}月</span>
+        </button>
+      </div>
+    </section>
+
     <div v-if="loading" class="loading-text">加载中…</div>
 
     <div v-else-if="periodStats.length === 0" class="empty-state">
-      <p class="empty-text">暂无记录</p>
-      <p class="empty-hint">标记为「看过」并填写完成日期后会出现在这里</p>
+      <p class="empty-text">暂无带完成日期的记录</p>
+      <p class="empty-hint">在「看过」中补填完成日期后，作品会出现在对应月份和年份</p>
     </div>
 
     <div v-else class="period-list">
       <div v-for="stat in periodStats" :key="stat.key" class="period-card">
         <div class="period-card-header">
           <span class="period-label">{{ stat.label }}</span>
-          <span class="period-total">{{ stat.total }} 部</span>
+          <span class="period-total">{{ stat.total }} 条</span>
         </div>
 
-        <div class="period-bar-track">
+        <div v-if="!isSelectedMonth(stat.key)" class="period-bar-track">
           <div class="period-bar-fill" :style="{ width: `${(stat.total / maxTotal) * 100}%` }" />
         </div>
 
-        <div class="type-breakdown">
+        <div v-if="stat.byType.length" class="type-breakdown">
           <span
             v-for="t in stat.byType"
             :key="t.type"
@@ -72,56 +110,106 @@
           </span>
         </div>
 
-        <ul v-if="expandedKeys.has(stat.key)" class="name-list">
-          <li v-for="name in stat.names" :key="name">{{ name }}</li>
+        <p v-if="stat.total === 0" class="period-empty">这个月暂无完成记录</p>
+        <ul v-else-if="isSelectedMonth(stat.key) || expandedKeys.has(stat.key)" class="work-list">
+          <li v-for="(work, index) in stat.works" :key="work.id ?? index">
+            <span>{{ work.name }}</span>
+            <time :datetime="work.date">{{ work.date }}</time>
+          </li>
         </ul>
-        <button type="button" class="toggle-names-btn" @click="toggleExpand(stat.key)">
+        <button
+          v-if="!isSelectedMonth(stat.key)"
+          type="button"
+          class="toggle-works-btn"
+          :aria-expanded="expandedKeys.has(stat.key)"
+          @click="toggleExpand(stat.key)"
+        >
           {{ expandedKeys.has(stat.key) ? '收起' : '查看作品' }}
         </button>
       </div>
     </div>
 
-    <div class="data-section">
-      <h2 class="data-section-title">数据备份</h2>
-      <p class="data-section-hint">导入会覆盖现有记录，建议先导出 JSON 备份</p>
-      <input
-        ref="importInputRef"
-        type="file"
-        accept=".json,application/json"
-        class="import-input"
-        @change="onImportFile"
-      />
-      <div class="data-actions">
-        <button type="button" class="data-btn" @click="triggerImport">导入 JSON</button>
-        <button type="button" class="data-btn data-btn--secondary" @click="handleExport('json')">
-          导出 JSON
-        </button>
-        <button type="button" class="data-btn data-btn--secondary" @click="handleExport('csv')">
-          导出 CSV
-        </button>
-      </div>
-    </div>
+    <van-popup v-model:show="showPending" position="bottom" round class="stats-popup">
+      <section class="stats-sheet" aria-labelledby="pending-title">
+        <div class="sheet-header">
+          <h2 id="pending-title" class="section-title">待补完成日期</h2>
+          <button type="button" class="sheet-close" @click="showPending = false">关闭</button>
+        </div>
+        <ul v-if="pendingItems.length" class="pending-list">
+          <li v-for="item in pendingItems" :key="item.id">
+            <button type="button" class="pending-work" @click="editPendingItem(item)">
+              <span>{{ item.name }}</span>
+              <span class="pending-action">补日期</span>
+            </button>
+          </li>
+        </ul>
+        <p v-else class="period-empty">所有看过的作品都已有完成日期</p>
+      </section>
+    </van-popup>
+
+    <van-popup v-model:show="showBackup" position="bottom" round class="stats-popup">
+      <section class="stats-sheet" aria-labelledby="backup-title">
+        <div class="sheet-header">
+          <h2 id="backup-title" class="section-title">数据备份</h2>
+          <button type="button" class="sheet-close" @click="showBackup = false">关闭</button>
+        </div>
+        <p class="data-section-hint">导入会覆盖现有记录，建议先导出 JSON 备份</p>
+        <div class="data-actions">
+          <button type="button" class="data-btn" @click="triggerImport">导入 JSON</button>
+          <button type="button" class="data-btn data-btn--secondary" @click="handleExport('json')">
+            导出 JSON
+          </button>
+          <button type="button" class="data-btn data-btn--secondary" @click="handleExport('csv')">
+            导出 CSV
+          </button>
+        </div>
+      </section>
+    </van-popup>
+
+    <input
+      ref="importInputRef"
+      type="file"
+      accept=".json,application/json"
+      class="import-input"
+      @change="onImportFile"
+    />
+
+    <MediaDialog
+      v-model:modelValue="showEditor"
+      :media="editingItem"
+      @submit="savePendingItem"
+      @cancel="showEditor = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { showToast, showConfirmDialog } from 'vant'
-import { fetchMediaItems, replaceAllMediaItems } from '@/db/mediaStore'
+import { fetchMediaItems, replaceAllMediaItems, updateMediaItem } from '@/db/mediaStore'
+import MediaDialog from '@/components/MediaDialog.vue'
 import type { MediaItem } from '@/types/media'
 import { exportMedia, getExportSuccessMessage, type ExportFormat } from '@/utils/exportMedia'
 import { readImportFile, ImportMediaError } from '@/utils/importMedia'
+import { applyMediaProgress, applyMediaStatusChange, getCompletionDate } from '@/utils/mediaStatus'
 import {
   groupFinishedByPeriod,
   getStatsSummary,
   getMaxPeriodTotal,
+  getRecentMonthStats,
   type StatsPeriod,
 } from '@/utils/mediaStats'
 
 const items = ref<MediaItem[]>([])
 const loading = ref(true)
 const periodMode = ref<StatsPeriod>('month')
+const selectedMonthKey = ref('')
 const expandedKeys = ref(new Set<string>())
+const showPending = ref(false)
+const showEditor = ref(false)
+const showBackup = ref(false)
+const savingPending = ref(false)
+const editingItem = ref<MediaItem | null>(null)
 const importInputRef = ref<HTMLInputElement | null>(null)
 
 async function loadItems() {
@@ -134,16 +222,63 @@ onMounted(async () => {
 })
 
 const summary = computed(() => getStatsSummary(items.value))
+const pendingItems = computed(() =>
+  items.value.filter((item) => item.status === 'finished' && !getCompletionDate(item)),
+)
 
-const periodStats = computed(() => groupFinishedByPeriod(items.value, periodMode.value))
+const monthlyStats = computed(() => groupFinishedByPeriod(items.value, 'month'))
+const yearlyStats = computed(() => groupFinishedByPeriod(items.value, 'year'))
+const recentMonths = computed(() => getRecentMonthStats(monthlyStats.value))
+const selectedMonth = computed(() => {
+  const months = recentMonths.value
+  return months.find((month) => month.key === selectedMonthKey.value) ?? months[months.length - 1]
+})
+const maxRecentTotal = computed(() => getMaxPeriodTotal(recentMonths.value))
+const maxTotal = computed(() =>
+  getMaxPeriodTotal(periodMode.value === 'month' ? monthlyStats.value : yearlyStats.value),
+)
+const periodStats = computed(() => {
+  if (periodMode.value === 'year') return yearlyStats.value
 
-const maxTotal = computed(() => getMaxPeriodTotal(periodStats.value))
+  const recentKeys = new Set(recentMonths.value.map((month) => month.key))
+  const otherMonths = monthlyStats.value.filter((month) => !recentKeys.has(month.key))
+  return selectedMonth.value ? [selectedMonth.value, ...otherMonths] : otherMonths
+})
+
+function isSelectedMonth(key: string) {
+  return periodMode.value === 'month' && selectedMonth.value?.key === key
+}
 
 function toggleExpand(key: string) {
   const next = new Set(expandedKeys.value)
   if (next.has(key)) next.delete(key)
   else next.add(key)
   expandedKeys.value = next
+}
+
+function editPendingItem(item: MediaItem) {
+  editingItem.value = applyMediaStatusChange(item, 'finished')
+  showPending.value = false
+  showEditor.value = true
+}
+
+async function savePendingItem(draft: MediaItem) {
+  if (savingPending.value) return
+  savingPending.value = true
+  showEditor.value = false
+  try {
+    const saved = await updateMediaItem(applyMediaProgress(draft))
+    const index = items.value.findIndex((item) => item.id === saved.id)
+    if (index !== -1) items.value[index] = saved
+    editingItem.value = null
+    showToast('已保存')
+  } catch {
+    editingItem.value = draft
+    showEditor.value = true
+    showToast('保存失败，请重试')
+  } finally {
+    savingPending.value = false
+  }
 }
 
 function triggerImport() {
@@ -172,10 +307,10 @@ async function onImportFile(event: Event) {
 
     await replaceAllMediaItems(imported)
     await loadItems()
+    showBackup.value = false
     showToast(`已导入 ${imported.length} 条记录`)
   } catch (error) {
-    const message =
-      error instanceof ImportMediaError ? error.message : '导入失败，请检查文件格式'
+    const message = error instanceof ImportMediaError ? error.message : '导入失败，请检查文件格式'
     showToast(message)
   }
 }
@@ -198,7 +333,10 @@ async function handleExport(format: ExportFormat) {
 }
 
 .stats-header {
-  margin-bottom: var(--spacing-lg);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-sm);
 }
 
 .page-title {
@@ -206,59 +344,84 @@ async function handleExport(format: ExportFormat) {
   font-weight: 700;
   color: var(--color-text-primary);
   letter-spacing: -0.02em;
-  margin-bottom: 4px;
 }
 
-.page-subtitle {
+.backup-btn {
+  min-height: 40px;
+  padding: 0 var(--spacing-md);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-background-card);
+  color: var(--color-text-primary);
   font-size: 14px;
-  color: var(--color-text-secondary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stats-overview {
+  margin-bottom: var(--spacing-md);
 }
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-lg);
 }
 
 .summary-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: var(--spacing-md);
+  gap: var(--spacing-xs);
+  padding: var(--spacing-sm) var(--spacing-xs);
   background: var(--color-background-card);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
 }
 
 .summary-card--primary {
-  grid-column: span 2;
-  flex-direction: row;
-  justify-content: center;
-  gap: var(--spacing-md);
-  background: linear-gradient(135deg, var(--color-primary) 0%, #5856d6 100%);
-}
-
-.summary-card--primary .summary-value,
-.summary-card--primary .summary-label {
-  color: white;
+  background: var(--color-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
 }
 
 .summary-value {
-  font-size: 28px;
+  max-width: 100%;
+  font-size: 24px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
-.summary-card:not(.summary-card--primary) .summary-value {
-  font-size: 22px;
+.summary-card--primary .summary-label {
+  color: var(--color-text-primary);
+  font-weight: 600;
 }
 
 .summary-label {
   font-size: 13px;
   color: var(--color-text-secondary);
-  margin-top: 2px;
+}
+
+.summary-note {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  margin-top: var(--spacing-sm);
+  padding: 0 var(--spacing-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-background-card);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.summary-note span:last-child {
+  color: var(--color-primary);
 }
 
 .period-tabs {
@@ -287,6 +450,78 @@ async function handleExport(format: ExportFormat) {
 .period-tab.active {
   color: white;
   background: var(--color-primary);
+}
+
+.trend-card {
+  padding: var(--spacing-md);
+  margin-bottom: var(--spacing-md);
+  border-radius: var(--radius-lg);
+  background: var(--color-background-card);
+  box-shadow: var(--shadow-card);
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.trend-months {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--spacing-xs);
+  margin-top: var(--spacing-sm);
+}
+
+.trend-month {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-width: 0;
+  padding: var(--spacing-xs) 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.trend-month[aria-pressed='true'] {
+  background: var(--color-primary-soft);
+}
+
+.trend-count {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 75%;
+  height: 64px;
+  border-bottom: 1px solid var(--color-separator);
+}
+
+.trend-bar {
+  width: 72%;
+  max-width: 26px;
+  border-radius: 4px 4px 0 0;
+  background: var(--color-primary);
+  opacity: 0.5;
+}
+
+.trend-month[aria-pressed='true'] .trend-bar {
+  opacity: 1;
+}
+
+.trend-label {
+  white-space: nowrap;
 }
 
 .loading-text {
@@ -400,23 +635,41 @@ async function handleExport(format: ExportFormat) {
   color: #34c759;
 }
 
-.name-list {
+.work-list {
   list-style: none;
   margin: 0 0 var(--spacing-sm);
   padding: var(--spacing-sm) 0 0;
   border-top: 1px solid var(--color-separator);
 }
 
-.name-list li {
+.work-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-xs) 0;
+  color: var(--color-text-primary);
   font-size: 14px;
-  color: var(--color-text-secondary);
-  padding: 4px 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.toggle-names-btn {
+.work-list li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.work-list time {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.period-empty {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.toggle-works-btn {
   font-size: 13px;
   font-weight: 500;
   color: var(--color-primary);
@@ -426,21 +679,66 @@ async function handleExport(format: ExportFormat) {
   padding: 0;
 }
 
-.toggle-names-btn:active {
+.toggle-works-btn:active {
   opacity: 0.7;
 }
 
-.data-section {
-  margin-top: var(--spacing-xl);
-  padding-top: var(--spacing-lg);
+.stats-popup {
+  max-height: 75vh;
+}
+
+.stats-sheet {
+  padding: var(--spacing-md);
+  padding-bottom: calc(var(--spacing-md) + env(safe-area-inset-bottom));
+}
+
+.sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-sm);
+}
+
+.sheet-close {
+  min-height: 40px;
+  padding: 0 var(--spacing-sm);
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pending-list {
+  list-style: none;
+}
+
+.pending-list li + li {
   border-top: 1px solid var(--color-separator);
 }
 
-.data-section-title {
-  font-size: 16px;
-  font-weight: 600;
+.pending-work {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--spacing-sm) 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
   color: var(--color-text-primary);
-  margin: 0 0 6px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.pending-action {
+  flex-shrink: 0;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .data-section-hint {

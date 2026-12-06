@@ -9,41 +9,74 @@
 
       <div class="dialog-content">
         <div class="form-section">
-          <label class="form-label">名称</label>
-          <input v-model="form.name" class="form-input" type="text" placeholder="输入作品名称" />
+          <label class="form-label" for="media-name">名称</label>
+          <input
+            id="media-name"
+            v-model="form.name"
+            class="form-input"
+            type="text"
+            placeholder="输入作品名称"
+          />
         </div>
 
-        <div class="form-row">
-          <div class="form-section half">
-            <label class="form-label">类型</label>
-            <div class="option-group">
-              <button
-                v-for="item in MEDIA_TYPES"
-                :key="item.value"
-                class="option-btn"
-                :class="{ active: form.type === item.value }"
-                @click="onTypeChange(item.value)"
-              >
-                {{ item.label }}
-              </button>
-            </div>
+        <fieldset class="form-section choice-field">
+          <legend class="form-label">类型</legend>
+          <div class="option-group">
+            <button
+              v-for="item in MEDIA_TYPES"
+              :key="item.value"
+              class="option-btn"
+              type="button"
+              :aria-pressed="form.type === item.value"
+              @click="onTypeChange(item.value)"
+            >
+              {{ item.label }}
+            </button>
           </div>
+        </fieldset>
 
-          <div class="form-section half">
-            <label class="form-label">状态</label>
-            <div class="option-group">
-              <button
-                v-for="item in MEDIA_STATUSES"
-                :key="item.value"
-                class="option-btn"
-                :class="{ active: form.status === item.value }"
-                @click="onStatusChange(item.value)"
-              >
-                {{ item.label }}
-              </button>
-            </div>
-          </div>
+        <div v-if="supportsAuthor(form.type)" class="form-section">
+          <label class="form-label" for="media-author">作者</label>
+          <input
+            id="media-author"
+            v-model="form.author"
+            class="form-input"
+            type="text"
+            placeholder="输入作者（可选）"
+          />
         </div>
+
+        <fieldset v-if="form.type === 'tv'" class="form-section choice-field tv-region-field">
+          <legend class="form-label">剧集分类</legend>
+          <div class="option-group">
+            <button
+              v-for="region in tvRegionOptions"
+              :key="region.label"
+              class="option-btn"
+              type="button"
+              :aria-pressed="form.tvRegion === region.value"
+              @click="form.tvRegion = region.value"
+            >
+              {{ region.label }}
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-section choice-field">
+          <legend class="form-label">状态</legend>
+          <div class="option-group">
+            <button
+              v-for="item in MEDIA_STATUSES"
+              :key="item.value"
+              class="option-btn"
+              type="button"
+              :aria-pressed="form.status === item.value"
+              @click="onStatusChange(item.value)"
+            >
+              {{ item.label }}
+            </button>
+          </div>
+        </fieldset>
 
         <div
           class="form-row progress-form-row"
@@ -122,39 +155,8 @@
           </div>
         </div>
 
-        <div class="form-section">
-          <label class="form-label">主题颜色</label>
-          <div class="color-picker">
-            <button
-              v-for="color in healthColors"
-              :key="color.value"
-              :style="{ backgroundColor: color.value }"
-              class="color-option"
-              :class="{ active: form.color === color.value }"
-              @click="form.color = color.value"
-              :title="color.name"
-            >
-              <svg
-                v-if="form.color === color.value"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <path
-                  d="M20 6L9 17l-5-5"
-                  stroke="white"
-                  stroke-width="3"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div v-if="form.type !== 'movie'" class="form-section half">
+        <div class="form-row date-form-row">
+          <div v-if="form.type !== 'movie'" class="form-section">
             <label class="form-label">开始日期</label>
             <div class="date-field">
               <button type="button" class="date-picker-btn" @click="openDatePicker('start')">
@@ -191,7 +193,7 @@
             </div>
           </div>
 
-          <div class="form-section" :class="{ half: form.type !== 'movie' }">
+          <div class="form-section">
             <label class="form-label">完成日期</label>
             <div class="date-field">
               <button type="button" class="date-picker-btn" @click="openDatePicker('end')">
@@ -229,6 +231,42 @@
           </div>
         </div>
 
+        <details ref="moreOptions" class="form-more">
+          <summary class="more-summary">更多</summary>
+          <fieldset class="choice-field more-content">
+            <legend class="form-label">主题颜色</legend>
+            <div class="color-picker">
+              <button
+                v-for="color in healthColors"
+                :key="color.value"
+                :style="{ backgroundColor: color.value }"
+                class="color-option"
+                type="button"
+                :aria-pressed="form.color === color.value"
+                :aria-label="color.name"
+                :title="color.name"
+                @click="form.color = color.value"
+              >
+                <svg
+                  v-if="form.color === color.value"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                >
+                  <path
+                    d="M20 6L9 17l-5-5"
+                    stroke="white"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+          </fieldset>
+        </details>
+
         <van-calendar
           :key="calendarKey"
           v-model:show="showDatePicker"
@@ -249,14 +287,17 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import dayjs from 'dayjs'
-import type { MediaItem, MediaType, MediaStatus } from '@/types/media'
+import type { MediaItem, MediaType, MediaStatus, TvRegion } from '@/types/media'
 import {
   MEDIA_TYPES,
   MEDIA_STATUSES,
+  TV_REGIONS,
   getTotalLabel,
   getDoneLabel,
   defaultTotal,
   isWholeUnitType,
+  normalizeAuthor,
+  supportsAuthor,
 } from '@/types/media'
 import { applyMediaStatusChange } from '@/utils/mediaStatus'
 
@@ -265,10 +306,12 @@ const props = defineProps<{
   media?: MediaItem | null
   defaultStatus?: MediaStatus
   defaultType?: MediaType
+  defaultTvRegion?: TvRegion
 }>()
 
 const emit = defineEmits(['update:modelValue', 'submit', 'cancel'])
 const visible = ref(false)
+const moreOptions = ref<HTMLDetailsElement | null>(null)
 const showDatePicker = ref(false)
 const datePickerTarget = ref<'start' | 'end'>('start')
 const calendarKey = ref(0)
@@ -290,6 +333,7 @@ watch(
     visible.value = val
 
     if (val) {
+      if (moreOptions.value) moreOptions.value.open = false
       if (props.media) {
         form.value = {
           ...props.media,
@@ -303,17 +347,19 @@ watch(
   },
 )
 
-const form = ref({
+const form = ref<MediaItem>({
   id: '',
   name: '',
-  type: 'comic' as MediaType,
-  status: 'want' as MediaStatus,
+  type: 'comic',
+  status: 'want',
   total: defaultTotal('comic'),
   done: 0,
   color: '#007aff',
   startDate: dayjs().format('YYYY-MM-DD'),
   date: '',
 })
+
+const tvRegionOptions = [{ value: undefined, label: '未分类' }, ...TV_REGIONS]
 
 const healthColors = [
   { name: '红色', value: '#ff3b30' },
@@ -332,6 +378,7 @@ function resetForm(status: MediaStatus = 'want', type: MediaType = 'comic') {
     id: '',
     name: '',
     type,
+    tvRegion: type === 'tv' ? props.defaultTvRegion : undefined,
     status: 'want',
     total: defaultTotal(type),
     done: 0,
@@ -348,13 +395,16 @@ function resetForm(status: MediaStatus = 'want', type: MediaType = 'comic') {
 }
 
 function onTypeChange(type: MediaType) {
+  if (type === form.value.type) return
   form.value.type = type
   form.value.total = defaultTotal(type)
   if (type === 'movie') {
     form.value.startDate = ''
   }
-  if (isWholeUnitType(type)) {
-    form.value.done = form.value.status === 'finished' ? 1 : 0
+  if (form.value.status === 'finished') {
+    form.value.done = form.value.total
+  } else if (isWholeUnitType(type)) {
+    form.value.done = 0
   } else if (form.value.done > form.value.total) {
     form.value.done = form.value.total
   }
@@ -454,10 +504,14 @@ function onSubmit() {
   if (!form.value.name || form.value.total <= 0) {
     return window.alert('请填写名称')
   }
+  const { author, tvRegion, ...values } = form.value
+  const savedAuthor = normalizeAuthor(values.type, author)
   const payload: MediaItem = {
-    ...form.value,
-    startDate: form.value.type === 'movie' ? null : form.value.startDate || null,
-    date: form.value.date || null,
+    ...values,
+    ...(savedAuthor ? { author: savedAuthor } : {}),
+    ...(values.type === 'tv' && tvRegion ? { tvRegion } : {}),
+    startDate: values.type === 'movie' ? null : values.startDate || null,
+    date: values.date || null,
   }
   emit('submit', payload)
   visible.value = false
@@ -511,12 +565,12 @@ function onCancel() {
 
 .dialog-content {
   flex: 1;
-  padding: var(--spacing-lg);
+  padding: var(--spacing-md);
   overflow-y: auto;
 }
 
 .form-section {
-  margin-bottom: var(--spacing-lg);
+  margin-bottom: var(--spacing-md);
 }
 
 .form-section.half {
@@ -527,6 +581,18 @@ function onCancel() {
 .form-row {
   display: flex;
   gap: var(--spacing-md);
+}
+
+.date-form-row .form-section {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 340px) {
+  .date-form-row {
+    flex-direction: column;
+    gap: 0;
+  }
 }
 
 .progress-form-row--want {
@@ -638,9 +704,16 @@ function onCancel() {
   color: var(--color-text-secondary);
 }
 
+.choice-field {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
 .option-group {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 4px;
   background: var(--color-background-card);
   border-radius: var(--radius-md);
@@ -648,7 +721,8 @@ function onCancel() {
 }
 
 .option-btn {
-  padding: 8px 10px;
+  min-height: 40px;
+  padding: 4px;
   font-size: 14px;
   font-weight: 500;
   color: var(--color-text-secondary);
@@ -660,9 +734,23 @@ function onCancel() {
   transition: all 0.2s ease;
 }
 
-.option-btn.active {
+.option-btn[aria-pressed='true'] {
   background: var(--color-primary);
   color: white;
+}
+
+.more-summary {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-background-card);
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.more-content {
+  margin-top: var(--spacing-md);
 }
 
 .color-picker {
@@ -692,7 +780,7 @@ function onCancel() {
   transform: scale(0.95);
 }
 
-.color-option.active {
+.color-option[aria-pressed='true'] {
   box-shadow:
     0 0 0 3px var(--color-background-card),
     0 0 0 5px currentColor;
@@ -701,7 +789,7 @@ function onCancel() {
 .date-field {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .date-picker-btn {
@@ -709,8 +797,10 @@ function onCancel() {
   justify-content: space-between;
   align-items: center;
   flex: 1;
+  gap: 4px;
   min-width: 0;
-  padding: var(--spacing-md);
+  min-height: 44px;
+  padding: 0 var(--spacing-sm);
   font-size: 15px;
   color: var(--color-text-primary);
   background: var(--color-background-card);
@@ -718,11 +808,12 @@ function onCancel() {
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: opacity 0.2s ease;
+  white-space: nowrap;
 }
 
 .date-clear-btn {
   flex-shrink: 0;
-  width: 36px;
+  width: 32px;
   height: 44px;
   font-size: 22px;
   line-height: 1;
@@ -750,6 +841,9 @@ function onCancel() {
 }
 
 .date-picker-btn svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
   color: var(--color-text-tertiary);
 }
 </style>

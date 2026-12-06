@@ -119,8 +119,3 @@ html.dark .van-field__control {
 html.dark .van-field__control::placeholder {
   color: var(--color-text-tertiary);
 }
-
-/* 滑动单元格 */
-.van-swipe-cell {
-  margin-bottom: var(--spacing-md);
-}

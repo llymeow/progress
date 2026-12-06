@@ -1,7 +1,49 @@
 <template>
   <div class="home-view">
     <div class="page-header">
-      <h1 class="page-title">我的书影音</h1>
+      <h1 v-show="!isSearchOpen" class="page-title">我的书影音</h1>
+      <div
+        v-show="isSearchOpen"
+        id="home-search"
+        class="search-bar"
+        role="search"
+        @keydown.esc.prevent="closeSearch"
+      >
+        <input
+          ref="searchInput"
+          v-model="searchQuery"
+          class="search-input"
+          type="search"
+          aria-label="搜索全部作品"
+          placeholder="搜索全部作品"
+          enterkeyhint="search"
+        />
+        <button
+          v-if="searchQuery"
+          type="button"
+          class="search-clear"
+          aria-label="清除搜索"
+          @click="clearSearch"
+        >
+          ×
+        </button>
+      </div>
+      <button
+        v-if="items.length || isSearchOpen"
+        ref="searchToggle"
+        class="search-toggle"
+        type="button"
+        :aria-label="isSearchOpen ? '关闭搜索' : '搜索作品'"
+        :aria-expanded="isSearchOpen"
+        aria-controls="home-search"
+        @click="toggleSearch"
+      >
+        <span v-if="isSearchOpen">取消</span>
+        <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+          <path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </button>
       <button class="add-btn" type="button" aria-label="新增" @click="openDialog()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
           <path
@@ -36,30 +78,7 @@
     </div>
 
     <template v-else>
-      <div class="search-bar">
-        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none">
-          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
-          <path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
-        <input
-          v-model="searchQuery"
-          class="search-input"
-          type="search"
-          placeholder="搜索作品名称"
-          enterkeyhint="search"
-        />
-        <button
-          v-if="searchQuery"
-          type="button"
-          class="search-clear"
-          aria-label="清除搜索"
-          @click="searchQuery = ''"
-        >
-          ×
-        </button>
-      </div>
-
-      <div class="status-tabs">
+      <div v-if="!isSearching" class="status-tabs">
         <button
           v-for="tab in statusTabs"
           :key="tab.value"
@@ -75,51 +94,70 @@
         </button>
       </div>
 
-      <div class="type-filters">
+      <div v-if="!isSearching" class="type-filters">
         <button
           v-for="chip in typeFilterChips"
           :key="chip.value"
           type="button"
           class="type-chip"
           :class="{ active: activeTypeFilter === chip.value }"
-          @click="activeTypeFilter = chip.value"
+          :aria-pressed="activeTypeFilter === chip.value"
+          @click="selectTypeFilter(chip.value)"
         >
           {{ chip.label }}
           <span v-if="chip.count" class="chip-count">{{ chip.count }}</span>
         </button>
       </div>
 
+      <div
+        v-if="!isSearching && activeTypeFilter === 'tv'"
+        class="tv-region-filters"
+        role="group"
+        aria-label="剧集分类"
+      >
+        <button
+          v-for="region in tvRegionFilters"
+          :key="region.label"
+          type="button"
+          class="tv-region-chip"
+          :aria-pressed="activeTvRegion === region.value"
+          @click="activeTvRegion = region.value"
+        >
+          {{ region.label }}
+        </button>
+      </div>
+
       <div v-if="filteredItems.length === 0" class="empty-filter">
         <p class="empty-filter-text">
-          {{ searchQuery.trim() ? '未找到匹配的作品' : '当前分类下暂无记录' }}
+          {{ isSearching ? '未找到匹配的作品' : '当前分类下暂无记录' }}
         </p>
+        <button v-if="isSearching" type="button" class="empty-filter-btn" @click="clearSearch">
+          清除搜索
+        </button>
         <button
-          v-if="searchQuery.trim()"
+          v-else-if="activeTypeFilter === 'tv' && activeTvRegion"
           type="button"
           class="empty-filter-btn"
-          @click="searchQuery = ''"
+          @click="activeTvRegion = undefined"
         >
-          清除搜索
+          查看全部剧集
         </button>
         <button
           v-else-if="activeTypeFilter !== 'all'"
           type="button"
           class="empty-filter-btn"
-          @click="activeTypeFilter = 'all'"
+          @click="selectTypeFilter('all')"
         >
           查看全部
         </button>
       </div>
 
-      <div
-        v-else
-        class="media-list"
-        :class="{ 'media-list--finished': activeStatus === 'finished' }"
-      >
+      <div v-else class="media-list">
         <MediaCard
           v-for="item in filteredItems"
           :key="item.id"
           :media="item"
+          :show-status="isSearching"
           @edit="openDialog"
           @delete="deleteMediaById"
           @increment="incrementProgress"
@@ -133,6 +171,7 @@
       :media="editingItem"
       :default-status="activeStatus"
       :default-type="activeTypeFilter === 'all' ? 'tv' : activeTypeFilter"
+      :default-tv-region="!isSearching && activeTypeFilter === 'tv' ? activeTvRegion : undefined"
       @submit="saveMedia"
       @cancel="showDialog = false"
     />
@@ -140,9 +179,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { showToast } from 'vant'
-import dayjs from 'dayjs'
 import {
   fetchMediaItems,
   createMediaItem,
@@ -151,10 +189,10 @@ import {
 } from '../db/mediaStore'
 import MediaCard from '../components/MediaCard.vue'
 import MediaDialog from '../components/MediaDialog.vue'
-import type { MediaItem, MediaStatus, MediaType } from '@/types/media'
-import { MEDIA_TYPES, MEDIA_STATUS_LABELS } from '@/types/media'
+import type { MediaItem, MediaStatus, MediaType, TvRegion } from '@/types/media'
+import { MEDIA_TYPES, MEDIA_STATUS_LABELS, TV_REGIONS } from '@/types/media'
 import { sortItemsByStartDate } from '@/utils/mediaSort'
-import { applyMediaStatusChange } from '@/utils/mediaStatus'
+import { applyMediaProgress, applyMediaStatusChange } from '@/utils/mediaStatus'
 
 type TypeFilter = MediaType | 'all'
 
@@ -163,6 +201,7 @@ const statusTabs = [
   { value: 'want' as MediaStatus, label: '想看' },
   { value: 'finished' as MediaStatus, label: '看过' },
 ]
+const tvRegionFilters = [{ value: undefined, label: '全部剧集' }, ...TV_REGIONS]
 
 onMounted(async () => {
   const res = await fetchMediaItems()
@@ -172,7 +211,13 @@ onMounted(async () => {
 const items = ref<MediaItem[]>([])
 const activeStatus = ref<MediaStatus>('watching')
 const activeTypeFilter = ref<TypeFilter>('all')
+const activeTvRegion = ref<TvRegion>()
+const isSearchOpen = ref(false)
+const searchInput = ref<HTMLInputElement | null>(null)
+const searchToggle = ref<HTMLButtonElement | null>(null)
 const searchQuery = ref('')
+const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase())
+const isSearching = computed(() => normalizedQuery.value.length > 0)
 const showDialog = ref(false)
 const editingItem = ref<MediaItem | null>(null)
 
@@ -191,15 +236,16 @@ const currentStatusItems = computed(() =>
 )
 
 const filteredItems = computed(() => {
-  let list = currentStatusItems.value
-  if (activeTypeFilter.value !== 'all') {
-    list = list.filter((item) => item.type === activeTypeFilter.value)
+  if (isSearching.value) {
+    return items.value.filter((item) => item.name.toLowerCase().includes(normalizedQuery.value))
   }
-  const query = searchQuery.value.trim().toLowerCase()
-  if (query) {
-    list = list.filter((item) => item.name.toLowerCase().includes(query))
-  }
-  return list
+  const type = activeTypeFilter.value
+  if (type === 'all') return currentStatusItems.value
+
+  const tvRegion = type === 'tv' ? activeTvRegion.value : undefined
+  return currentStatusItems.value.filter(
+    (item) => item.type === type && (!tvRegion || item.tvRegion === tvRegion),
+  )
 })
 
 const typeFilterChips = computed(() => {
@@ -214,6 +260,33 @@ const typeFilterChips = computed(() => {
   return chips
 })
 
+function selectTypeFilter(type: TypeFilter) {
+  activeTypeFilter.value = type
+  activeTvRegion.value = undefined
+}
+
+function clearSearch() {
+  searchQuery.value = ''
+  searchInput.value?.focus()
+}
+
+async function closeSearch() {
+  searchQuery.value = ''
+  isSearchOpen.value = false
+  await nextTick()
+  searchToggle.value?.focus()
+}
+
+async function toggleSearch() {
+  if (isSearchOpen.value) {
+    await closeSearch()
+    return
+  }
+  isSearchOpen.value = true
+  await nextTick()
+  searchInput.value?.focus()
+}
+
 function openDialog(item?: MediaItem) {
   editingItem.value = item ?? null
   showDialog.value = true
@@ -227,7 +300,20 @@ async function applyDateSortAndSave() {
   }
 }
 
-async function saveMedia(item: MediaItem) {
+let pendingWrite = Promise.resolve()
+
+function queueWrite<Args extends unknown[]>(write: (...args: Args) => Promise<void>) {
+  return (...args: Args) => {
+    pendingWrite = pendingWrite
+      .then(() => write(...args))
+      .catch(() => {
+        showToast('操作未完成，请重试')
+      })
+  }
+}
+
+const saveMedia = queueWrite(async (draft: MediaItem) => {
+  const item = applyMediaProgress(draft)
   if (!item.name || !item.total) {
     showToast('请填写完整信息')
     return
@@ -253,71 +339,59 @@ async function saveMedia(item: MediaItem) {
     })
     items.value.push(res)
     await applyDateSortAndSave()
-    activeStatus.value = item.status
+    if (!isSearching.value) activeStatus.value = item.status
   }
 
+  if (draft.status !== 'finished' && item.status === 'finished') {
+    showToast('已看完，移至「看过」')
+  }
   showDialog.value = false
-}
+})
 
-async function incrementProgress(item: MediaItem) {
+const incrementProgress = queueWrite(async (requestedItem: MediaItem) => {
+  const index = items.value.findIndex((item) => item.id === requestedItem.id)
+  const item = items.value[index]
+  if (!item || item.status === 'finished' || item.done >= item.total) return
+
   const isStarting = item.status === 'want'
-  if ((!isStarting && item.status !== 'watching') || item.done >= item.total) return
-
   const updated: MediaItem = isStarting
-    ? applyMediaStatusChange({ ...item, done: 0 }, 'watching')
+    ? applyMediaStatusChange({ ...item, done: 0, startDate: null }, 'watching')
     : { ...item }
 
-  if (isStarting && updated.type !== 'movie') {
-    updated.startDate = dayjs().format('YYYY-MM-DD')
-  }
-
-  if (updated.done + 1 < updated.total || !isStarting) {
+  if (!isStarting || updated.total > 1) {
     updated.done++
   }
 
-  if (updated.done >= updated.total) {
-    updated.status = 'finished'
-    if (!updated.date) {
-      updated.date = dayjs().format('YYYY-MM-DD')
-    }
-  }
-
-  const res = await updateMediaItem(updated)
-  const index = items.value.findIndex((t) => t.id === item.id)
-  if (index !== -1) {
-    items.value[index] = res
-  }
+  const res = await updateMediaItem(applyMediaProgress(updated))
+  items.value[index] = res
 
   if (isStarting) {
     await applyDateSortAndSave()
-    activeStatus.value = 'watching'
+    if (!isSearching.value) activeStatus.value = 'watching'
   }
 
   if (res.status === 'finished') {
     showToast('已看完，移至「看过」')
   }
-}
+})
 
-async function changeMediaStatus(item: MediaItem, status: MediaStatus) {
-  if (item.status === status) return
+const changeMediaStatus = queueWrite(async (requestedItem: MediaItem, status: MediaStatus) => {
+  const index = items.value.findIndex((item) => item.id === requestedItem.id)
+  const item = items.value[index]
+  if (!item || item.status === status) return
 
   const updated = applyMediaStatusChange(item, status)
   const res = await updateMediaItem(updated)
-  const index = items.value.findIndex((t) => t.id === item.id)
-  if (index !== -1) {
-    items.value[index] = res
-  }
+  items.value[index] = res
   await applyDateSortAndSave()
 
-  if (status !== item.status) {
-    showToast(`已移至「${MEDIA_STATUS_LABELS[status]}」`)
-  }
-}
+  showToast(`已移至「${MEDIA_STATUS_LABELS[status]}」`)
+})
 
-async function deleteMediaById(id: string) {
+const deleteMediaById = queueWrite(async (id: string) => {
   await deleteMediaItem(id)
   items.value = items.value.filter((t) => t.id !== id)
-}
+})
 </script>
 
 <style scoped>
@@ -328,29 +402,45 @@ async function deleteMediaById(id: string) {
 
 .page-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--spacing-md);
+  gap: var(--spacing-xs);
+  margin-bottom: var(--spacing-sm);
 }
 
 .page-title {
-  font-size: 28px;
+  flex: 1;
+  font-size: 26px;
   font-weight: 700;
   color: var(--color-text-primary);
   letter-spacing: -0.02em;
 }
 
+.search-toggle,
 .add-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  background: var(--color-primary);
-  color: white;
+  flex: 0 0 44px;
+  height: 44px;
   border: none;
   border-radius: 50%;
   cursor: pointer;
+}
+
+.search-toggle {
+  padding: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.search-toggle[aria-expanded='true'] {
+  color: var(--color-primary);
+}
+
+.add-btn {
+  background: var(--color-primary);
+  color: white;
   box-shadow: 0 4px 12px rgba(0, 122, 255, 0.3);
   transition:
     transform 0.2s ease,
@@ -368,19 +458,14 @@ async function deleteMediaById(id: string) {
 
 .search-bar {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
-  gap: var(--spacing-sm);
-  padding: 0 var(--spacing-md);
-  margin-bottom: var(--spacing-md);
+  padding: 0 var(--spacing-sm);
   height: 40px;
   background: var(--color-background-card);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
-}
-
-.search-icon {
-  flex-shrink: 0;
-  color: var(--color-text-tertiary);
 }
 
 .search-input {
@@ -388,7 +473,7 @@ async function deleteMediaById(id: string) {
   min-width: 0;
   border: none;
   background: transparent;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--color-text-primary);
   outline: none;
 }
@@ -422,7 +507,7 @@ async function deleteMediaById(id: string) {
   display: flex;
   gap: 4px;
   padding: 4px;
-  margin-bottom: var(--spacing-md);
+  margin-bottom: var(--spacing-sm);
   background: var(--color-background-card);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
@@ -468,7 +553,7 @@ async function deleteMediaById(id: string) {
 .type-filters {
   display: flex;
   gap: 8px;
-  margin-bottom: var(--spacing-md);
+  margin-bottom: var(--spacing-sm);
   overflow-x: auto;
   padding-bottom: 2px;
   -webkit-overflow-scrolling: touch;
@@ -505,6 +590,30 @@ async function deleteMediaById(id: string) {
 .chip-count {
   font-size: 11px;
   opacity: 0.7;
+}
+
+.tv-region-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-xs);
+  margin-bottom: var(--spacing-sm);
+}
+
+.tv-region-chip {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-sm);
+  background: var(--color-background-card);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tv-region-chip[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  font-weight: 600;
 }
 
 .empty-state {
@@ -566,9 +675,6 @@ async function deleteMediaById(id: string) {
 .media-list {
   display: flex;
   flex-direction: column;
-}
-
-.media-list--finished {
-  opacity: 0.6;
+  gap: var(--spacing-sm);
 }
 </style>

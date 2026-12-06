@@ -1,10 +1,21 @@
 export type MediaType = 'anime' | 'tv' | 'movie' | 'comic' | 'book'
 export type MediaStatus = 'want' | 'watching' | 'finished'
 
+export const TV_REGIONS = [
+  { value: 'jp', label: '日剧' },
+  { value: 'uk', label: '英剧' },
+  { value: 'us', label: '美剧' },
+  { value: 'kr', label: '韩剧' },
+] as const
+
+export type TvRegion = (typeof TV_REGIONS)[number]['value']
+
 export interface MediaItem {
   id?: string
   name: string
   type: MediaType
+  author?: string
+  tvRegion?: TvRegion
   status: MediaStatus
   total: number
   done: number
@@ -42,8 +53,26 @@ export const MEDIA_STATUSES: { value: MediaStatus; label: string }[] = [
   { value: 'finished', label: '看过' },
 ]
 
+export function getTvRegionLabel(item: Pick<MediaItem, 'type' | 'tvRegion'>): string | undefined {
+  return item.type === 'tv'
+    ? TV_REGIONS.find((region) => region.value === item.tvRegion)?.label
+    : undefined
+}
+
+export function supportsAuthor(type: MediaType): boolean {
+  return type === 'book' || type === 'comic'
+}
+
+export function normalizeAuthor(type: MediaType, author: unknown): string | undefined {
+  return supportsAuthor(type) && typeof author === 'string' ? author.trim() || undefined : undefined
+}
+
 export function isWholeUnitType(type: MediaType): boolean {
   return type === 'movie' || type === 'book'
+}
+
+export function getMediaProgressStatus(done: number, total: number): 'watching' | 'finished' {
+  return total > 0 && done >= total ? 'finished' : 'watching'
 }
 
 export function getTotalLabel(type: MediaType): string {
@@ -87,22 +116,26 @@ function normalizeType(raw: unknown): MediaType {
 }
 
 export function migrateLegacyItem(item: Record<string, unknown>): MediaItem {
+  const type = normalizeType(item.type)
+  const author = normalizeAuthor(type, item.author)
+  const tvRegion =
+    type === 'tv' ? TV_REGIONS.find((region) => region.value === item.tvRegion)?.value : undefined
   const done = Number(item.done ?? 0)
   const total = Number(item.total ?? 10)
   let status: MediaStatus = 'want'
 
-  if (item.status === 'want' || item.status === 'watching' || item.status === 'finished') {
+  if (item.status === 'want' || item.status === 'finished') {
     status = item.status
-  } else if (done >= total && total > 0) {
-    status = 'finished'
-  } else if (done > 0) {
-    status = 'watching'
+  } else if (item.status === 'watching' || done > 0) {
+    status = getMediaProgressStatus(done, total)
   }
 
   return {
     id: item.id as string | undefined,
     name: String(item.name ?? ''),
-    type: normalizeType(item.type),
+    type,
+    ...(author ? { author } : {}),
+    ...(tvRegion ? { tvRegion } : {}),
     status,
     total,
     done,

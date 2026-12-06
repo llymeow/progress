@@ -33,6 +33,13 @@
       <div class="version-list">
         <div class="version-item">
           <div class="version-header">
+            <span class="version-badge">v3.0.2</span>
+            <span class="version-date">26-12-06</span>
+          </div>
+          <p class="version-description">页面样式和功能整体优化，增加剧集分类等。</p>
+        </div>
+        <div class="version-item">
+          <div class="version-header">
             <span class="version-badge">v3.0.1</span>
             <span class="version-date">26-09-28</span>
           </div>

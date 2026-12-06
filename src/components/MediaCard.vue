@@ -18,11 +18,15 @@
           <div class="media-info">
             <div class="media-title-row">
               <span class="type-badge" :class="`type-badge--${media.type}`">
-                {{ MEDIA_TYPE_LABELS[media.type] }}
+                {{ getTvRegionLabel(media) ?? MEDIA_TYPE_LABELS[media.type] }}
               </span>
               <span class="media-title">{{ media.name }}</span>
             </div>
             <div class="media-meta">
+              <span v-if="showStatus" class="media-status">{{
+                MEDIA_STATUS_LABELS[media.status]
+              }}</span>
+              <span v-if="media.author" class="media-author">{{ media.author }}</span>
               <span class="media-progress" v-if="progressText">{{ progressText }}</span>
               <span class="media-date" v-if="dateRangeText">{{ dateRangeText }}</span>
             </div>
@@ -30,7 +34,15 @@
         </div>
 
         <div class="card-right">
+          <div v-if="isFinished" class="completion-date">
+            <template v-if="completionDate">
+              <time :datetime="completionDate">{{ completionDate }}</time>
+              <span class="completion-label">完成日期</span>
+            </template>
+            <span v-else class="completion-label">待补完成日期</span>
+          </div>
           <div
+            v-else
             class="progress-ring-container"
             :class="{ 'progress-ring-container--disabled': !canIncrement }"
             @click="onIncrement"
@@ -71,7 +83,12 @@
             </div>
           </div>
 
-          <button class="action-btn" @click="$emit('edit', media)">
+          <button
+            class="action-btn"
+            type="button"
+            aria-label="编辑作品"
+            @click="$emit('edit', media)"
+          >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
               <path
                 d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
@@ -94,7 +111,7 @@
     </div>
 
     <template #right>
-      <button class="delete-btn" @click="confirmDelete">
+      <button class="delete-btn" type="button" aria-label="删除作品" @click="confirmDelete">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
           <path
             d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"
@@ -123,8 +140,15 @@ import { computed, ref, onBeforeUnmount } from 'vue'
 import dayjs from 'dayjs'
 import { showConfirmDialog } from 'vant'
 import type { MediaItem, MediaStatus } from '@/types/media'
-import { MEDIA_TYPE_LABELS, getProgressUnit, isWholeUnitType, getFinishedText } from '@/types/media'
-import { getStatusActions } from '@/utils/mediaStatus'
+import {
+  MEDIA_STATUS_LABELS,
+  MEDIA_TYPE_LABELS,
+  getProgressUnit,
+  getTvRegionLabel,
+  isWholeUnitType,
+  getFinishedText,
+} from '@/types/media'
+import { getCompletionDate, getStatusActions } from '@/utils/mediaStatus'
 
 interface StatusAction {
   name: string
@@ -135,6 +159,7 @@ const LONG_PRESS_MS = 500
 
 const props = defineProps<{
   media: MediaItem
+  showStatus?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -160,18 +185,20 @@ const statusActions = computed<StatusAction[]>(() =>
 const circumference = 2 * Math.PI * 24
 const percentage = computed(() => (props.media.total ? props.media.done / props.media.total : 0))
 const strokeDashoffset = computed(() => circumference - percentage.value * circumference)
+const isFinished = computed(() => props.media.status === 'finished')
+const completionDate = computed(() => getCompletionDate(props.media))
 
-const canIncrement = computed(
-  () => props.media.status !== 'finished' && props.media.done < props.media.total,
-)
+const canIncrement = computed(() => !isFinished.value && props.media.done < props.media.total)
 
 function formatDate(date?: string | null) {
   if (!date) return ''
-  return dayjs(date).format('YY/MM/DD')
+  const parsed = dayjs(date)
+  return parsed.isValid() ? parsed.format('YY/MM/DD') : ''
 }
 
 const dateRangeText = computed(() => {
   const start = formatDate(props.media.startDate)
+  if (isFinished.value) return start ? `${start} 开始` : ''
   const end = formatDate(props.media.date)
   if (start && end) return `${start} ~ ${end}`
   return start || end
@@ -179,12 +206,13 @@ const dateRangeText = computed(() => {
 
 const progressText = computed(() => {
   if (isWholeUnitType(props.media.type)) {
-    if (props.media.status === 'finished') return getFinishedText(props.media.type)
+    if (isFinished.value) return getFinishedText(props.media.type)
     return ''
   }
   if (props.media.status === 'want') return ''
   const unit = getProgressUnit(props.media.type)
   if (!unit || !props.media.total) return ''
+  if (isFinished.value) return `${props.media.total} ${unit}`
   return `${props.media.done} / ${props.media.total} ${unit}`
 })
 
@@ -271,8 +299,7 @@ function confirmDelete() {
 .media-card {
   background: var(--color-background-card);
   border-radius: var(--radius-lg);
-  padding: var(--spacing-md);
-  margin-bottom: var(--spacing-md);
+  padding: var(--spacing-sm) var(--spacing-md);
   box-shadow: var(--shadow-card);
   transition:
     transform 0.2s ease,
@@ -310,13 +337,14 @@ function confirmDelete() {
 
 .media-title-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--spacing-xs);
   min-width: 0;
 }
 
 .type-badge {
   flex-shrink: 0;
+  margin-top: 3px;
   font-size: 11px;
   font-weight: 600;
   padding: 2px 6px;
@@ -350,13 +378,16 @@ function confirmDelete() {
 }
 
 .media-title {
+  display: -webkit-box;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 17px;
   font-weight: 600;
   color: var(--color-text-primary);
   letter-spacing: -0.02em;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .media-meta {
@@ -373,15 +404,51 @@ function confirmDelete() {
   color: var(--color-primary);
 }
 
-.media-date {
+.media-status {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--color-background-secondary);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.media-date,
+.media-author {
   font-size: 13px;
   color: var(--color-text-secondary);
+}
+
+.media-author {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .card-right {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
+}
+
+.completion-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+.completion-date time {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.completion-label {
+  color: var(--color-text-secondary);
+  font-size: 12px;
 }
 
 .progress-ring-container {
@@ -474,7 +541,6 @@ function confirmDelete() {
   justify-content: center;
   width: 60px;
   height: 100%;
-  min-height: 92px;
   border: none;
   background: var(--color-health-red);
   color: white;
