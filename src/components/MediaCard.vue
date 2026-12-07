@@ -27,7 +27,7 @@
                 MEDIA_STATUS_LABELS[media.status]
               }}</span>
               <span v-if="media.author" class="media-author">{{ media.author }}</span>
-              <span v-if="media.type === 'tv' && media.season" class="media-season">
+              <span v-if="supportsSeason(media.type) && media.season" class="media-season">
                 第 {{ media.season }} 季
               </span>
               <span class="media-progress" v-if="progressText">{{ progressText }}</span>
@@ -149,6 +149,7 @@ import {
   getProgressUnit,
   getTvRegionLabel,
   isWholeUnitType,
+  supportsSeason,
   getFinishedText,
 } from '@/types/media'
 import { getCompletionDate, getStatusActions } from '@/utils/mediaStatus'

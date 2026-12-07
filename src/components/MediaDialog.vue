@@ -60,26 +60,27 @@
               {{ region.label }}
             </button>
           </div>
-          <div class="season-field">
-            <label for="media-season" class="form-label season-label">季数（可选）</label>
-            <div class="season-control">
-              <span aria-hidden="true">第</span>
-              <input
-                id="media-season"
-                ref="seasonInput"
-                v-model.number="form.season"
-                class="stepper-input season-input"
-                type="number"
-                inputmode="numeric"
-                min="1"
-                :max="Number.MAX_SAFE_INTEGER"
-                step="1"
-                placeholder="—"
-              />
-              <span aria-hidden="true">季</span>
-            </div>
-          </div>
         </fieldset>
+
+        <div v-if="supportsSeason(form.type)" class="form-section season-field">
+          <label for="media-season" class="form-label season-label">季数（可选）</label>
+          <div class="season-control">
+            <span aria-hidden="true">第</span>
+            <input
+              id="media-season"
+              ref="seasonInput"
+              v-model.number="form.season"
+              class="stepper-input season-input"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              :max="Number.MAX_SAFE_INTEGER"
+              step="1"
+              placeholder="—"
+            />
+            <span aria-hidden="true">季</span>
+          </div>
+        </div>
 
         <fieldset class="form-section choice-field">
           <legend class="form-label">状态</legend>
@@ -316,9 +317,10 @@ import {
   defaultTotal,
   isWholeUnitType,
   normalizeAuthor,
-  normalizeTvSeason,
+  normalizeSeason,
   supportsAuthor,
-  withoutTvSeasonSuffix,
+  supportsSeason,
+  withoutSeasonSuffix,
 } from '@/types/media'
 import { applyMediaStatusChange } from '@/utils/mediaStatus'
 
@@ -529,10 +531,10 @@ function onSubmit() {
   }
   const { author, tvRegion, season, ...values } = form.value
   const savedAuthor = normalizeAuthor(values.type, author)
-  const savedSeason = normalizeTvSeason(values.type, season)
+  const savedSeason = normalizeSeason(values.type, season)
   const payload: MediaItem = {
     ...values,
-    name: savedSeason ? withoutTvSeasonSuffix(values.name, savedSeason) : values.name,
+    name: savedSeason ? withoutSeasonSuffix(values.name, savedSeason) : values.name,
     ...(savedAuthor ? { author: savedAuthor } : {}),
     ...(values.type === 'tv' && tvRegion ? { tvRegion } : {}),
     ...(savedSeason ? { season: savedSeason } : {}),
@@ -765,12 +767,15 @@ function onCancel() {
   color: white;
 }
 
+.tv-region-field {
+  margin-bottom: var(--spacing-sm);
+}
+
 .season-field {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-sm);
-  margin-top: var(--spacing-sm);
 }
 
 .season-label {

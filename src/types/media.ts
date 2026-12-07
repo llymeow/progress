@@ -60,17 +60,29 @@ export function getTvRegionLabel(item: Pick<MediaItem, 'type' | 'tvRegion'>): st
     : undefined
 }
 
-export function normalizeTvSeason(type: MediaType, season: unknown): number | undefined {
-  if (type === 'tv' && typeof season === 'number' && Number.isSafeInteger(season) && season > 0) {
+export function supportsSeason(type: MediaType): boolean {
+  return type === 'tv' || type === 'anime'
+}
+
+export function normalizeSeason(type: MediaType, season: unknown): number | undefined {
+  if (
+    supportsSeason(type) &&
+    typeof season === 'number' &&
+    Number.isSafeInteger(season) &&
+    season > 0
+  ) {
     return season
   }
   return undefined
 }
 
-export function withoutTvSeasonSuffix(name: string, season: number): string {
-  const suffix = /\s*(?:第\s*([0-9一二两三四五六七八九十]+)\s*季|\bSeason\s*([0-9]+))\s*$/i.exec(
-    name,
-  )
+export function withoutSeasonSuffix(name: string, season: number): string {
+  const part = /\s*([前后後上下](?:篇|半)|\bPart\.?\s*[0-9]+)\s*$/i.exec(name)
+  const nameWithoutPart = part ? name.slice(0, part.index) : name
+  const suffix =
+    /\s*(?:第\s*([0-9一二两三四五六七八九十]+)\s*(?:季|期|シーズン)|\bSeason\s*([0-9]+))\s*$/i.exec(
+      nameWithoutPart,
+    )
   if (!suffix) return name
 
   const ordinal = suffix[1] ?? suffix[2] ?? ''
@@ -88,7 +100,9 @@ export function withoutTvSeasonSuffix(name: string, season: number): string {
         ? digits.indexOf(tens)
         : (tens ? digits.indexOf(tens) : 1) * 10 + (ones ? digits.indexOf(ones) : 0)
   }
-  return suffixSeason === season ? name.slice(0, suffix.index).trimEnd() || name : name
+  if (suffixSeason !== season) return name
+  const title = nameWithoutPart.slice(0, suffix.index).trimEnd()
+  return title ? [title, part?.[1]].filter(Boolean).join(' ') : name
 }
 
 export function supportsAuthor(type: MediaType): boolean {
@@ -151,7 +165,7 @@ export function migrateLegacyItem(item: Record<string, unknown>): MediaItem {
   const type = normalizeType(item.type)
   const name = String(item.name ?? '')
   const author = normalizeAuthor(type, item.author)
-  const season = normalizeTvSeason(type, item.season)
+  const season = normalizeSeason(type, item.season)
   const tvRegion =
     type === 'tv' ? TV_REGIONS.find((region) => region.value === item.tvRegion)?.value : undefined
   const done = Number(item.done ?? 0)
@@ -166,7 +180,7 @@ export function migrateLegacyItem(item: Record<string, unknown>): MediaItem {
 
   return {
     id: item.id as string | undefined,
-    name: season ? withoutTvSeasonSuffix(name, season) : name,
+    name: season ? withoutSeasonSuffix(name, season) : name,
     type,
     ...(author ? { author } : {}),
     ...(tvRegion ? { tvRegion } : {}),

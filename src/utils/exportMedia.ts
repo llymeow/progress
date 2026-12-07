@@ -5,7 +5,7 @@ import {
   MEDIA_STATUSES,
   getTvRegionLabel,
   normalizeAuthor,
-  normalizeTvSeason,
+  normalizeSeason,
 } from '@/types/media'
 
 export const EXPORT_VERSION = 1
@@ -112,7 +112,7 @@ export async function exportMediaAsCsv(items: MediaItem[]): Promise<ExportResult
       item.date ?? '',
       getTvRegionLabel(item) ?? '',
       normalizeAuthor(item.type, item.author) ?? '',
-      normalizeTvSeason(item.type, item.season) ?? '',
+      normalizeSeason(item.type, item.season) ?? '',
     ]
       .map(escapeCsv)
       .join(','),
