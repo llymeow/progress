@@ -16,6 +16,7 @@ export interface MediaItem {
   type: MediaType
   author?: string
   tvRegion?: TvRegion
+  season?: number
   status: MediaStatus
   total: number
   done: number
@@ -57,6 +58,37 @@ export function getTvRegionLabel(item: Pick<MediaItem, 'type' | 'tvRegion'>): st
   return item.type === 'tv'
     ? TV_REGIONS.find((region) => region.value === item.tvRegion)?.label
     : undefined
+}
+
+export function normalizeTvSeason(type: MediaType, season: unknown): number | undefined {
+  if (type === 'tv' && typeof season === 'number' && Number.isSafeInteger(season) && season > 0) {
+    return season
+  }
+  return undefined
+}
+
+export function withoutTvSeasonSuffix(name: string, season: number): string {
+  const suffix = /\s*(?:第\s*([0-9一二两三四五六七八九十]+)\s*季|\bSeason\s*([0-9]+))\s*$/i.exec(
+    name,
+  )
+  if (!suffix) return name
+
+  const ordinal = suffix[1] ?? suffix[2] ?? ''
+  let suffixSeason = Number(ordinal)
+  if (Number.isNaN(suffixSeason)) {
+    if (
+      !/^(?:[一二两三四五六七八九]|[一二两三四五六七八九]?十[一二两三四五六七八九]?)$/.test(ordinal)
+    ) {
+      return name
+    }
+    const digits = '〇一二三四五六七八九'
+    const [tens = '', ones] = ordinal.replace(/两/g, '二').split('十')
+    suffixSeason =
+      ones === undefined
+        ? digits.indexOf(tens)
+        : (tens ? digits.indexOf(tens) : 1) * 10 + (ones ? digits.indexOf(ones) : 0)
+  }
+  return suffixSeason === season ? name.slice(0, suffix.index).trimEnd() || name : name
 }
 
 export function supportsAuthor(type: MediaType): boolean {
@@ -117,7 +149,9 @@ function normalizeType(raw: unknown): MediaType {
 
 export function migrateLegacyItem(item: Record<string, unknown>): MediaItem {
   const type = normalizeType(item.type)
+  const name = String(item.name ?? '')
   const author = normalizeAuthor(type, item.author)
+  const season = normalizeTvSeason(type, item.season)
   const tvRegion =
     type === 'tv' ? TV_REGIONS.find((region) => region.value === item.tvRegion)?.value : undefined
   const done = Number(item.done ?? 0)
@@ -132,10 +166,11 @@ export function migrateLegacyItem(item: Record<string, unknown>): MediaItem {
 
   return {
     id: item.id as string | undefined,
-    name: String(item.name ?? ''),
+    name: season ? withoutTvSeasonSuffix(name, season) : name,
     type,
     ...(author ? { author } : {}),
     ...(tvRegion ? { tvRegion } : {}),
+    ...(season ? { season } : {}),
     status,
     total,
     done,

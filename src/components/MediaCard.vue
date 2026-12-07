@@ -27,6 +27,9 @@
                 MEDIA_STATUS_LABELS[media.status]
               }}</span>
               <span v-if="media.author" class="media-author">{{ media.author }}</span>
+              <span v-if="media.type === 'tv' && media.season" class="media-season">
+                第 {{ media.season }} 季
+              </span>
               <span class="media-progress" v-if="progressText">{{ progressText }}</span>
               <span class="media-date" v-if="dateRangeText">{{ dateRangeText }}</span>
             </div>
@@ -414,9 +417,15 @@ function confirmDelete() {
 }
 
 .media-date,
-.media-author {
+.media-author,
+.media-season {
   font-size: 13px;
   color: var(--color-text-secondary);
+}
+
+.media-season {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .media-author {

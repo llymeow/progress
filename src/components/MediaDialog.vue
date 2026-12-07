@@ -60,6 +60,25 @@
               {{ region.label }}
             </button>
           </div>
+          <div class="season-field">
+            <label for="media-season" class="form-label season-label">季数（可选）</label>
+            <div class="season-control">
+              <span aria-hidden="true">第</span>
+              <input
+                id="media-season"
+                ref="seasonInput"
+                v-model.number="form.season"
+                class="stepper-input season-input"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                :max="Number.MAX_SAFE_INTEGER"
+                step="1"
+                placeholder="—"
+              />
+              <span aria-hidden="true">季</span>
+            </div>
+          </div>
         </fieldset>
 
         <fieldset class="form-section choice-field">
@@ -297,7 +316,9 @@ import {
   defaultTotal,
   isWholeUnitType,
   normalizeAuthor,
+  normalizeTvSeason,
   supportsAuthor,
+  withoutTvSeasonSuffix,
 } from '@/types/media'
 import { applyMediaStatusChange } from '@/utils/mediaStatus'
 
@@ -311,6 +332,7 @@ const props = defineProps<{
 
 const emit = defineEmits(['update:modelValue', 'submit', 'cancel'])
 const visible = ref(false)
+const seasonInput = ref<HTMLInputElement | null>(null)
 const moreOptions = ref<HTMLDetailsElement | null>(null)
 const showDatePicker = ref(false)
 const datePickerTarget = ref<'start' | 'end'>('start')
@@ -499,17 +521,21 @@ function onDateConfirm(date: Date) {
 }
 
 function onSubmit() {
+  if (seasonInput.value && !seasonInput.value.reportValidity()) return
   normalizeTotal()
   normalizeDone()
   if (!form.value.name || form.value.total <= 0) {
     return window.alert('请填写名称')
   }
-  const { author, tvRegion, ...values } = form.value
+  const { author, tvRegion, season, ...values } = form.value
   const savedAuthor = normalizeAuthor(values.type, author)
+  const savedSeason = normalizeTvSeason(values.type, season)
   const payload: MediaItem = {
     ...values,
+    name: savedSeason ? withoutTvSeasonSuffix(values.name, savedSeason) : values.name,
     ...(savedAuthor ? { author: savedAuthor } : {}),
     ...(values.type === 'tv' && tvRegion ? { tvRegion } : {}),
+    ...(savedSeason ? { season: savedSeason } : {}),
     startDate: values.type === 'movie' ? null : values.startDate || null,
     date: values.date || null,
   }
@@ -737,6 +763,37 @@ function onCancel() {
 .option-btn[aria-pressed='true'] {
   background: var(--color-primary);
   color: white;
+}
+
+.season-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-sm);
+}
+
+.season-label {
+  margin: 0;
+}
+
+.season-control {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: 0 var(--spacing-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-background-card);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.season-input {
+  flex: none;
+  width: 5ch;
+  min-height: 44px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
 }
 
 .more-summary {

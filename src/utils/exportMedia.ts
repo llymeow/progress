@@ -1,6 +1,12 @@
 import dayjs from 'dayjs'
 import type { MediaItem } from '@/types/media'
-import { MEDIA_TYPES, MEDIA_STATUSES, getTvRegionLabel, normalizeAuthor } from '@/types/media'
+import {
+  MEDIA_TYPES,
+  MEDIA_STATUSES,
+  getTvRegionLabel,
+  normalizeAuthor,
+  normalizeTvSeason,
+} from '@/types/media'
 
 export const EXPORT_VERSION = 1
 export type ExportFormat = 'json' | 'csv'
@@ -93,6 +99,7 @@ export async function exportMediaAsCsv(items: MediaItem[]): Promise<ExportResult
     '完成日期',
     '剧集分类',
     '作者',
+    '季数',
   ]
   const rows = sortedItems(items).map((item) =>
     [
@@ -105,6 +112,7 @@ export async function exportMediaAsCsv(items: MediaItem[]): Promise<ExportResult
       item.date ?? '',
       getTvRegionLabel(item) ?? '',
       normalizeAuthor(item.type, item.author) ?? '',
+      normalizeTvSeason(item.type, item.season) ?? '',
     ]
       .map(escapeCsv)
       .join(','),
