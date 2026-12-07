@@ -6,6 +6,7 @@ export const TV_REGIONS = [
   { value: 'uk', label: '英剧' },
   { value: 'us', label: '美剧' },
   { value: 'kr', label: '韩剧' },
+  { value: 'other', label: '其他' },
 ] as const
 
 export type TvRegion = (typeof TV_REGIONS)[number]['value']
@@ -167,7 +168,9 @@ export function migrateLegacyItem(item: Record<string, unknown>): MediaItem {
   const author = normalizeAuthor(type, item.author)
   const season = normalizeSeason(type, item.season)
   const tvRegion =
-    type === 'tv' ? TV_REGIONS.find((region) => region.value === item.tvRegion)?.value : undefined
+    type === 'tv'
+      ? (TV_REGIONS.find((region) => region.value === item.tvRegion)?.value ?? 'other')
+      : undefined
   const done = Number(item.done ?? 0)
   const total = Number(item.total ?? 10)
   let status: MediaStatus = 'want'

@@ -50,8 +50,8 @@
           <legend class="form-label">剧集分类</legend>
           <div class="option-group">
             <button
-              v-for="region in tvRegionOptions"
-              :key="region.label"
+              v-for="region in TV_REGIONS"
+              :key="region.value"
               class="option-btn"
               type="button"
               :aria-pressed="form.tvRegion === region.value"
@@ -333,7 +333,10 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits(['update:modelValue', 'submit', 'cancel'])
-const visible = ref(false)
+const visible = computed({
+  get: () => props.modelValue,
+  set: (value) => emit('update:modelValue', value),
+})
 const seasonInput = ref<HTMLInputElement | null>(null)
 const moreOptions = ref<HTMLDetailsElement | null>(null)
 const showDatePicker = ref(false)
@@ -354,19 +357,21 @@ const showDoneField = computed(() => form.value.status !== 'want')
 watch(
   () => props.modelValue,
   (val) => {
-    visible.value = val
+    if (!val) {
+      showDatePicker.value = false
+      return
+    }
 
-    if (val) {
-      if (moreOptions.value) moreOptions.value.open = false
-      if (props.media) {
-        form.value = {
-          ...props.media,
-          startDate: props.media.startDate ?? '',
-          date: props.media.date ?? '',
-        }
-      } else {
-        resetForm(props.defaultStatus, props.defaultType)
+    if (moreOptions.value) moreOptions.value.open = false
+    if (props.media) {
+      form.value = {
+        ...props.media,
+        tvRegion: props.media.type === 'tv' ? (props.media.tvRegion ?? 'other') : undefined,
+        startDate: props.media.startDate ?? '',
+        date: props.media.date ?? '',
       }
+    } else {
+      resetForm(props.defaultStatus, props.defaultType)
     }
   },
 )
@@ -382,8 +387,6 @@ const form = ref<MediaItem>({
   startDate: dayjs().format('YYYY-MM-DD'),
   date: '',
 })
-
-const tvRegionOptions = [{ value: undefined, label: '未分类' }, ...TV_REGIONS]
 
 const healthColors = [
   { name: '红色', value: '#ff3b30' },
@@ -402,7 +405,7 @@ function resetForm(status: MediaStatus = 'want', type: MediaType = 'comic') {
     id: '',
     name: '',
     type,
-    tvRegion: type === 'tv' ? props.defaultTvRegion : undefined,
+    tvRegion: type === 'tv' ? (props.defaultTvRegion ?? 'other') : undefined,
     status: 'want',
     total: defaultTotal(type),
     done: 0,
@@ -421,6 +424,7 @@ function resetForm(status: MediaStatus = 'want', type: MediaType = 'comic') {
 function onTypeChange(type: MediaType) {
   if (type === form.value.type) return
   form.value.type = type
+  if (type === 'tv') form.value.tvRegion ??= 'other'
   form.value.total = defaultTotal(type)
   if (type === 'movie') {
     form.value.startDate = ''
@@ -536,7 +540,7 @@ function onSubmit() {
     ...values,
     name: savedSeason ? withoutSeasonSuffix(values.name, savedSeason) : values.name,
     ...(savedAuthor ? { author: savedAuthor } : {}),
-    ...(values.type === 'tv' && tvRegion ? { tvRegion } : {}),
+    ...(values.type === 'tv' ? { tvRegion: tvRegion ?? 'other' } : {}),
     ...(savedSeason ? { season: savedSeason } : {}),
     startDate: values.type === 'movie' ? null : values.startDate || null,
     date: values.date || null,

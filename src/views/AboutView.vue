@@ -36,7 +36,7 @@
             <span class="version-badge">v3.0.2</span>
             <span class="version-date">26-12-07</span>
           </div>
-          <p class="version-description">页面样式和功能整体优化，增加剧集分类、季数等。</p>
+          <p class="version-description">页面样式和功能整体优化，增加剧集分类、季数、分页等。</p>
         </div>
         <div class="version-item">
           <div class="version-header">

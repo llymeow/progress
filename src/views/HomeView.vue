@@ -152,18 +152,41 @@
         </button>
       </div>
 
-      <div v-else class="media-list">
-        <MediaCard
-          v-for="item in filteredItems"
-          :key="item.id"
-          :media="item"
-          :show-status="isSearching"
-          @edit="openDialog"
-          @delete="deleteMediaById"
-          @increment="incrementProgress"
-          @status-change="changeMediaStatus"
-        />
-      </div>
+      <template v-else>
+        <nav v-if="pageCount > 1" class="media-pagination" aria-label="作品分页">
+          <button type="button" :disabled="currentPage === 1" @click="goToPage(currentPage - 1)">
+            上一页
+          </button>
+          <select
+            :value="currentPage"
+            aria-label="跳转到页码"
+            @change="goToPage(Number(($event.target as HTMLSelectElement).value))"
+          >
+            <option v-for="page in pageCount" :key="page" :value="page">
+              第 {{ page }} / {{ pageCount }} 页
+            </option>
+          </select>
+          <button
+            type="button"
+            :disabled="currentPage === pageCount"
+            @click="goToPage(currentPage + 1)"
+          >
+            下一页
+          </button>
+        </nav>
+        <div class="media-list">
+          <MediaCard
+            v-for="item in pageItems"
+            :key="item.id"
+            :media="item"
+            :show-status="isSearching"
+            @edit="openDialog"
+            @delete="deleteMediaById"
+            @increment="incrementProgress"
+            @status-change="changeMediaStatus"
+          />
+        </div>
+      </template>
     </template>
 
     <MediaDialog
@@ -179,7 +202,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { showToast } from 'vant'
 import {
   fetchMediaItems,
@@ -195,6 +218,8 @@ import { sortItemsByStartDate } from '@/utils/mediaSort'
 import { applyMediaProgress, applyMediaStatusChange } from '@/utils/mediaStatus'
 
 type TypeFilter = MediaType | 'all'
+
+const PAGE_SIZE = 15
 
 const statusTabs = [
   { value: 'watching' as MediaStatus, label: '在看' },
@@ -218,6 +243,8 @@ const searchToggle = ref<HTMLButtonElement | null>(null)
 const searchQuery = ref('')
 const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase())
 const isSearching = computed(() => normalizedQuery.value.length > 0)
+const listPage = ref(1)
+const searchPage = ref(1)
 const showDialog = ref(false)
 const editingItem = ref<MediaItem | null>(null)
 
@@ -248,6 +275,23 @@ const filteredItems = computed(() => {
   )
 })
 
+const pageCount = computed(() => Math.max(1, Math.ceil(filteredItems.value.length / PAGE_SIZE)))
+const currentPage = computed(() => (isSearching.value ? searchPage.value : listPage.value))
+const pageItems = computed(() => {
+  const start = (currentPage.value - 1) * PAGE_SIZE
+  return filteredItems.value.slice(start, start + PAGE_SIZE)
+})
+
+watch([activeStatus, activeTypeFilter, activeTvRegion], () => {
+  listPage.value = 1
+})
+watch(normalizedQuery, () => {
+  searchPage.value = 1
+})
+watch([isSearching, pageCount], () => {
+  if (currentPage.value > pageCount.value) setCurrentPage(pageCount.value)
+})
+
 const typeFilterChips = computed(() => {
   const statusItems = currentStatusItems.value
   const chips: { value: TypeFilter; label: string; count: number }[] = [
@@ -263,6 +307,17 @@ const typeFilterChips = computed(() => {
 function selectTypeFilter(type: TypeFilter) {
   activeTypeFilter.value = type
   activeTvRegion.value = undefined
+}
+
+function setCurrentPage(page: number) {
+  const pageRef = isSearching.value ? searchPage : listPage
+  pageRef.value = page
+}
+
+function goToPage(page: number) {
+  if (!Number.isInteger(page) || page < 1 || page > pageCount.value) return
+  setCurrentPage(page)
+  window.scrollTo(0, 0)
 }
 
 function clearSearch() {
@@ -345,7 +400,6 @@ const saveMedia = queueWrite(async (draft: MediaItem) => {
   if (draft.status !== 'finished' && item.status === 'finished') {
     showToast('已看完，移至「看过」')
   }
-  showDialog.value = false
 })
 
 const incrementProgress = queueWrite(async (requestedItem: MediaItem) => {
@@ -676,5 +730,32 @@ const deleteMediaById = queueWrite(async (id: string) => {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
+}
+
+.media-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-sm);
+}
+
+.media-pagination button,
+.media-pagination select {
+  min-height: 40px;
+  padding-inline: var(--spacing-sm);
+  border: 1px solid var(--color-separator);
+  border-radius: var(--radius-sm);
+  background: var(--color-background-card);
+  color: var(--color-text-primary);
+}
+
+.media-pagination button:not(:disabled),
+.media-pagination select {
+  cursor: pointer;
+}
+
+.media-pagination button:disabled {
+  color: var(--color-text-tertiary);
 }
 </style>
