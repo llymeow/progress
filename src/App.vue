@@ -65,7 +65,7 @@ function onToggle() {
   top: 0;
   z-index: 100;
   background: var(--color-background-secondary);
-  padding: var(--spacing-md);
+  padding: var(--spacing-md) var(--page-gutter);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -135,11 +135,5 @@ html.dark .app-header {
 
 .app-main {
   flex: 1;
-}
-
-@media (min-width: 1024px) {
-  .app-header {
-    padding: var(--spacing-lg);
-  }
 }
 </style>

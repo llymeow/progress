@@ -450,8 +450,7 @@ const deleteMediaById = queueWrite(async (id: string) => {
 
 <style scoped>
 .home-view {
-  padding: var(--spacing-md);
-  padding-top: 0;
+  padding: 0 var(--page-gutter) var(--page-gutter);
 }
 
 .page-header {
@@ -757,5 +756,33 @@ const deleteMediaById = queueWrite(async (id: string) => {
 
 .media-pagination button:disabled {
   color: var(--color-text-tertiary);
+}
+
+@media (min-width: 720px) {
+  .status-tabs {
+    max-width: 32rem;
+  }
+
+  .type-filters {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .media-pagination {
+    justify-content: flex-end;
+  }
+
+  .media-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--spacing-md);
+  }
+}
+
+@media (min-width: 1200px) {
+  .media-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 </style>

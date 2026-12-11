@@ -44,13 +44,15 @@
             </template>
             <span v-else class="completion-label">待补完成日期</span>
           </div>
-          <div
+          <button
             v-else
             class="progress-ring-container"
-            :class="{ 'progress-ring-container--disabled': !canIncrement }"
+            type="button"
+            :disabled="!canIncrement"
+            :aria-label="canIncrement ? incrementLabel : undefined"
             @click="onIncrement"
           >
-            <svg class="progress-ring" viewBox="0 0 60 60">
+            <svg class="progress-ring" viewBox="0 0 60 60" aria-hidden="true">
               <circle
                 class="progress-ring-bg"
                 cx="30"
@@ -72,7 +74,7 @@
                 stroke-linecap="round"
               />
             </svg>
-            <div class="progress-text" :class="{ 'progress-text--want': media.status === 'want' }">
+            <span class="progress-text" :class="{ 'progress-text--want': media.status === 'want' }">
               <template v-if="isWholeUnitType(media.type)">
                 <span class="progress-done">{{ media.done >= media.total ? '✓' : '—' }}</span>
               </template>
@@ -83,38 +85,56 @@
                 <span class="progress-done">{{ media.done }}</span>
                 <span class="progress-total">/{{ media.total }}</span>
               </template>
-            </div>
-          </div>
-
-          <button
-            class="action-btn"
-            type="button"
-            aria-label="编辑作品"
-            @click="$emit('edit', media)"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-              <path
-                d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
+            </span>
           </button>
+
+          <div class="card-actions">
+            <button
+              class="action-btn"
+              type="button"
+              :aria-label="`编辑作品：${media.name}`"
+              title="编辑作品"
+              @click="$emit('edit', media)"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              class="action-btn more-actions-btn"
+              type="button"
+              :aria-label="`更多操作：${media.name}`"
+              title="更多操作"
+              aria-haspopup="dialog"
+              :aria-expanded="showActions"
+              @click="showActions = true"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="19" cy="12" r="2" />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
     </div>
 
     <template #right>
-      <button class="delete-btn" type="button" aria-label="删除作品" @click="confirmDelete">
+      <button class="delete-btn" type="button" tabindex="-1" aria-label="删除作品" @click="confirmDelete">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
           <path
             d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"
@@ -128,20 +148,31 @@
     </template>
   </van-swipe-cell>
 
-  <van-action-sheet
-    v-model:show="showStatusSheet"
-    title=""
-    :actions="statusActions"
-    cancel-text="取消"
-    close-on-click-action
-    @select="onStatusSelect"
-  />
+  <ResponsivePopup v-model:show="showActions" :label="`作品操作：${media.name}`" width="24rem">
+    <div class="media-actions">
+      <h2 class="actions-title">作品操作</h2>
+      <button
+        v-for="action in statusActions"
+        :key="action.status"
+        type="button"
+        class="menu-action"
+        @click="onStatusSelect(action.status)"
+      >
+        {{ action.name }}
+      </button>
+      <button type="button" class="menu-action menu-action--delete" @click="confirmDelete">
+        删除作品
+      </button>
+      <button type="button" class="menu-action" @click="showActions = false">取消</button>
+    </div>
+  </ResponsivePopup>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, onBeforeUnmount } from 'vue'
 import dayjs from 'dayjs'
 import { showConfirmDialog } from 'vant'
+import ResponsivePopup from './ResponsivePopup.vue'
 import type { MediaItem, MediaStatus } from '@/types/media'
 import {
   MEDIA_STATUS_LABELS,
@@ -153,11 +184,6 @@ import {
   getFinishedText,
 } from '@/types/media'
 import { getCompletionDate, getStatusActions } from '@/utils/mediaStatus'
-
-interface StatusAction {
-  name: string
-  status: MediaStatus
-}
 
 const LONG_PRESS_MS = 500
 
@@ -173,18 +199,13 @@ const emit = defineEmits<{
   statusChange: [media: MediaItem, status: MediaStatus]
 }>()
 
-const showStatusSheet = ref(false)
+const showActions = ref(false)
 const isLongPressing = ref(false)
 let pressTimer: ReturnType<typeof setTimeout> | null = null
 let pressStartX = 0
 let pressStartY = 0
 
-const statusActions = computed<StatusAction[]>(() =>
-  getStatusActions(props.media.status).map((action) => ({
-    name: action.name,
-    status: action.status,
-  })),
-)
+const statusActions = computed(() => getStatusActions(props.media.status))
 
 const circumference = 2 * Math.PI * 24
 const percentage = computed(() => (props.media.total ? props.media.done / props.media.total : 0))
@@ -193,6 +214,10 @@ const isFinished = computed(() => props.media.status === 'finished')
 const completionDate = computed(() => getCompletionDate(props.media))
 
 const canIncrement = computed(() => !isFinished.value && props.media.done < props.media.total)
+const incrementLabel = computed(() => {
+  const action = props.media.status === 'want' ? '开始看' : '增加进度'
+  return `${action}：${props.media.name}`
+})
 
 function formatDate(date?: string | null) {
   if (!date) return ''
@@ -254,7 +279,7 @@ function onPressStart(event: TouchEvent | MouseEvent) {
     pressTimer = null
     isLongPressing.value = false
     navigator.vibrate?.(10)
-    showStatusSheet.value = true
+    showActions.value = true
   }, LONG_PRESS_MS)
 }
 
@@ -274,13 +299,12 @@ function onPressEnd() {
 
 function onContextMenu(event: MouseEvent) {
   if (isInteractiveTarget(event.target)) return
-  showStatusSheet.value = true
+  showActions.value = true
 }
 
-function onStatusSelect(action: StatusAction) {
-  if (action.status) {
-    emit('statusChange', props.media, action.status)
-  }
+function onStatusSelect(status: MediaStatus) {
+  showActions.value = false
+  emit('statusChange', props.media, status)
 }
 
 onBeforeUnmount(() => {
@@ -288,14 +312,21 @@ onBeforeUnmount(() => {
 })
 
 function confirmDelete() {
+  const trigger = document.activeElement
   showConfirmDialog({
     title: '确认删除',
     message: `确定删除「${props.media.name}」吗？`,
+    confirmButtonText: '删除',
+    cancelButtonText: '取消',
+    confirmButtonColor: 'var(--color-health-red)',
   })
     .then(() => {
+      showActions.value = false
       if (props.media.id) emit('delete', props.media.id)
     })
-    .catch(() => {})
+    .catch(() => {
+      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true })
+    })
 }
 </script>
 
@@ -442,6 +473,18 @@ function confirmDelete() {
   gap: var(--spacing-sm);
 }
 
+.card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+}
+
+@media (min-width: 720px) {
+  .card-actions {
+    flex-direction: row;
+  }
+}
+
 .completion-date {
   display: flex;
   flex-direction: column;
@@ -465,16 +508,21 @@ function confirmDelete() {
   position: relative;
   width: 60px;
   height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font: inherit;
   cursor: pointer;
   transition: transform 0.2s ease;
 }
 
-.progress-ring-container--disabled {
+.progress-ring-container:disabled {
   cursor: default;
   opacity: 0.5;
 }
 
-.progress-ring-container:not(.progress-ring-container--disabled):active {
+.progress-ring-container:not(:disabled):active {
   transform: scale(0.95);
 }
 
@@ -545,6 +593,17 @@ function confirmDelete() {
   opacity: 0.8;
 }
 
+.more-actions-btn {
+  background: var(--color-background-secondary);
+  color: var(--color-text-primary);
+}
+
+.action-btn:focus-visible,
+.progress-ring-container:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .delete-btn {
   display: flex;
   align-items: center;
@@ -561,5 +620,44 @@ function confirmDelete() {
 
 .delete-btn:active {
   opacity: 0.8;
+}
+
+.media-actions {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--color-background-card);
+}
+
+.actions-title {
+  padding: var(--spacing-md);
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.menu-action {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 0;
+  border-top: 1px solid var(--color-separator);
+  background: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.menu-action:hover,
+.menu-action:focus-visible {
+  background: var(--color-primary-soft);
+}
+
+.menu-action:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.menu-action--delete {
+  color: var(--color-health-red);
 }
 </style>

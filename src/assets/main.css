@@ -1,11 +1,11 @@
 @import './base.css';
 
-/* 设置最大宽度适配手机 */
 #app {
-  max-width: 420px;
+  --page-gutter: var(--spacing-md);
+
+  max-width: 1280px;
   margin: 0 auto;
   min-height: 100vh;
-  overflow-x: hidden;
   padding-bottom: env(safe-area-inset-bottom, 20px);
 }
 
@@ -48,15 +48,14 @@ a,
   margin: var(--spacing-md) 0;
 }
 
-@media (min-width: 1024px) {
-  body {
-    display: flex;
-    place-items: center;
-  }
-
+@media (min-width: 720px) {
   #app {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 0 2rem;
+    --page-gutter: var(--spacing-lg);
+  }
+}
+
+@media (min-width: 1024px) {
+  #app {
+    --page-gutter: var(--spacing-xl);
   }
 }

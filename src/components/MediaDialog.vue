@@ -1,9 +1,9 @@
 <template>
-  <van-popup v-model:show="visible" position="bottom" :style="{ height: '90%' }" round>
+  <ResponsivePopup v-model:show="visible" :label="dialogTitle" width="42rem" height="90%">
     <div class="dialog-container">
       <div class="dialog-header">
         <button class="header-btn cancel-btn" @click="onCancel">取消</button>
-        <h2 class="dialog-title">{{ form.id ? '编辑' : '新增' }}</h2>
+        <h2 class="dialog-title">{{ dialogTitle }}</h2>
         <button class="header-btn save-btn" @click="onSubmit">保存</button>
       </div>
 
@@ -179,7 +179,13 @@
           <div v-if="form.type !== 'movie'" class="form-section">
             <label class="form-label">开始日期</label>
             <div class="date-field">
-              <button type="button" class="date-picker-btn" @click="openDatePicker('start')">
+              <button
+                type="button"
+                class="date-picker-btn"
+                aria-haspopup="dialog"
+                :aria-label="form.startDate ? `开始日期 ${form.startDate}` : '选择开始日期'"
+                @click="openDatePicker('start')"
+              >
                 <span :class="{ placeholder: !form.startDate }">
                   {{ form.startDate ? formatDisplayDate(form.startDate) : '选择日期' }}
                 </span>
@@ -216,7 +222,13 @@
           <div class="form-section">
             <label class="form-label">完成日期</label>
             <div class="date-field">
-              <button type="button" class="date-picker-btn" @click="openDatePicker('end')">
+              <button
+                type="button"
+                class="date-picker-btn"
+                aria-haspopup="dialog"
+                :aria-label="form.date ? `完成日期 ${form.date}` : '选择完成日期'"
+                @click="openDatePicker('end')"
+              >
                 <span :class="{ placeholder: !form.date }">
                   {{ form.date ? formatDisplayDate(form.date) : '选择日期' }}
                 </span>
@@ -286,27 +298,47 @@
             </div>
           </fieldset>
         </details>
-
-        <van-calendar
-          :key="calendarKey"
-          v-model:show="showDatePicker"
-          :default-date="calendarDefaultDate"
-          @confirm="onDateConfirm"
-          :min-date="minDate"
-          :max-date="maxDate"
-          :show-confirm="true"
-          :show-title="true"
-          :title="datePickerTitle"
-          color="var(--color-primary)"
-        />
       </div>
     </div>
-  </van-popup>
+  </ResponsivePopup>
+
+  <ResponsivePopup v-model:show="showDatePicker" :label="datePickerTitle" width="24rem">
+    <form class="date-picker-form" @submit.prevent="onDateConfirm">
+      <h2 class="dialog-title">{{ datePickerTitle }}</h2>
+      <div class="date-picker-selects">
+        <label>
+          <span class="form-label">年</span>
+          <select v-model="dateDraft.year" class="form-input date-select">
+            <option v-for="year in datePickerYears" :key="year" :value="year">{{ year }}</option>
+          </select>
+        </label>
+        <label>
+          <span class="form-label">月</span>
+          <select v-model="dateDraft.month" class="form-input date-select">
+            <option v-for="month in 12" :key="month" :value="month">{{ month }}</option>
+          </select>
+        </label>
+        <label>
+          <span class="form-label">日</span>
+          <select v-model="dateDraft.day" class="form-input date-select">
+            <option v-for="day in datePickerDayCount" :key="day" :value="day">{{ day }}</option>
+          </select>
+        </label>
+      </div>
+      <div class="date-picker-actions">
+        <button type="button" class="header-btn cancel-btn" @click="showDatePicker = false">
+          取消
+        </button>
+        <button type="submit" class="header-btn save-btn">确定</button>
+      </div>
+    </form>
+  </ResponsivePopup>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
 import dayjs from 'dayjs'
+import ResponsivePopup from './ResponsivePopup.vue'
 import type { MediaItem, MediaType, MediaStatus, TvRegion } from '@/types/media'
 import {
   MEDIA_TYPES,
@@ -341,18 +373,25 @@ const seasonInput = ref<HTMLInputElement | null>(null)
 const moreOptions = ref<HTMLDetailsElement | null>(null)
 const showDatePicker = ref(false)
 const datePickerTarget = ref<'start' | 'end'>('start')
-const calendarKey = ref(0)
-const calendarDefaultDate = ref(new Date())
-const minDate = new Date(1970, 0, 1)
-const maxDate = new Date(2099, 11, 31)
+const dateDraft = ref({ year: 1970, month: 1, day: 1 })
+const datePickerYears = ref<number[]>([])
 
 const datePickerTitle = computed(() =>
   datePickerTarget.value === 'start' ? '选择开始日期' : '选择完成日期',
 )
+const datePickerMonth = computed(() =>
+  dayjs().date(1).year(dateDraft.value.year).month(dateDraft.value.month - 1),
+)
+const datePickerDayCount = computed(() => datePickerMonth.value.daysInMonth())
+
+watch(datePickerDayCount, (dayCount) => {
+  dateDraft.value.day = Math.min(dateDraft.value.day, dayCount)
+})
 
 const totalLabel = computed(() => getTotalLabel(form.value.type))
 const doneLabel = computed(() => getDoneLabel(form.value.type))
 const showDoneField = computed(() => form.value.status !== 'want')
+const dialogTitle = computed(() => (form.value.id ? '编辑作品' : '新增作品'))
 
 watch(
   () => props.modelValue,
@@ -510,14 +549,24 @@ function clearDate(target: 'start' | 'end') {
 }
 
 function openDatePicker(target: 'start' | 'end') {
+  const storedDate = target === 'start' ? form.value.startDate : form.value.date
+  const parsed = dayjs(storedDate || undefined)
+  const selectedDate = parsed.isValid() ? parsed : dayjs()
+  const year = selectedDate.year()
+  const earliestYear = Math.min(1970, year)
+  const latestYear = Math.max(2099, year)
+
   datePickerTarget.value = target
-  calendarDefaultDate.value = new Date()
-  calendarKey.value++
+  dateDraft.value = { year, month: selectedDate.month() + 1, day: selectedDate.date() }
+  datePickerYears.value = Array.from(
+    { length: latestYear - earliestYear + 1 },
+    (_, index) => latestYear - index,
+  )
   showDatePicker.value = true
 }
 
-function onDateConfirm(date: Date) {
-  const formatted = dayjs(date).format('YYYY-MM-DD')
+function onDateConfirm() {
+  const formatted = datePickerMonth.value.date(dateDraft.value.day).format('YYYY-MM-DD')
   if (datePickerTarget.value === 'start') {
     form.value.startDate = formatted
   } else {
@@ -911,5 +960,38 @@ function onCancel() {
   width: 16px;
   height: 16px;
   color: var(--color-text-tertiary);
+}
+
+.date-picker-form {
+  padding: var(--spacing-md);
+  padding-bottom: calc(var(--spacing-md) + env(safe-area-inset-bottom, 0px));
+  background: var(--color-background-secondary);
+}
+
+.date-picker-selects {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-sm);
+  margin: var(--spacing-md) 0;
+}
+
+.date-select {
+  min-height: 44px;
+  padding: 0 var(--spacing-sm);
+  border: 1px solid var(--color-border);
+}
+
+:global(html.dark) .date-select {
+  color-scheme: dark;
+}
+
+.date-picker-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+}
+
+.date-picker-actions button {
+  min-height: 44px;
 }
 </style>

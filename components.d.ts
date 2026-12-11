@@ -10,6 +10,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     MediaCard: typeof import('./src/components/MediaCard.vue')['default']
     MediaDialog: typeof import('./src/components/MediaDialog.vue')['default']
+    ResponsivePopup: typeof import('./src/components/ResponsivePopup.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
   }

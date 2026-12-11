@@ -24,6 +24,7 @@
       </dl>
       <button
         v-if="summary.missingCompletionDate"
+        ref="pendingTrigger"
         type="button"
         class="summary-note"
         :disabled="savingPending"
@@ -95,10 +96,6 @@
           <span class="period-total">{{ stat.total }} 条</span>
         </div>
 
-        <div v-if="!isSelectedMonth(stat.key)" class="period-bar-track">
-          <div class="period-bar-fill" :style="{ width: `${(stat.total / maxTotal) * 100}%` }" />
-        </div>
-
         <div v-if="stat.byType.length" class="type-breakdown">
           <span
             v-for="t in stat.byType"
@@ -129,7 +126,7 @@
       </div>
     </div>
 
-    <van-popup v-model:show="showPending" position="bottom" round class="stats-popup">
+    <ResponsivePopup v-model:show="showPending" label="待补完成日期" max-height="75vh">
       <section class="stats-sheet" aria-labelledby="pending-title">
         <div class="sheet-header">
           <h2 id="pending-title" class="section-title">待补完成日期</h2>
@@ -145,9 +142,9 @@
         </ul>
         <p v-else class="period-empty">所有看过的作品都已有完成日期</p>
       </section>
-    </van-popup>
+    </ResponsivePopup>
 
-    <van-popup v-model:show="showBackup" position="bottom" round class="stats-popup">
+    <ResponsivePopup v-model:show="showBackup" label="数据备份" max-height="75vh">
       <section class="stats-sheet" aria-labelledby="backup-title">
         <div class="sheet-header">
           <h2 id="backup-title" class="section-title">数据备份</h2>
@@ -164,7 +161,7 @@
           </button>
         </div>
       </section>
-    </van-popup>
+    </ResponsivePopup>
 
     <input
       ref="importInputRef"
@@ -188,6 +185,7 @@ import { ref, computed, onMounted } from 'vue'
 import { showToast, showConfirmDialog } from 'vant'
 import { fetchMediaItems, replaceAllMediaItems, updateMediaItem } from '@/db/mediaStore'
 import MediaDialog from '@/components/MediaDialog.vue'
+import ResponsivePopup from '@/components/ResponsivePopup.vue'
 import type { MediaItem } from '@/types/media'
 import { exportMedia, getExportSuccessMessage, type ExportFormat } from '@/utils/exportMedia'
 import { readImportFile, ImportMediaError } from '@/utils/importMedia'
@@ -205,6 +203,7 @@ const loading = ref(true)
 const periodMode = ref<StatsPeriod>('month')
 const selectedMonthKey = ref('')
 const expandedKeys = ref(new Set<string>())
+const pendingTrigger = ref<HTMLButtonElement | null>(null)
 const showPending = ref(false)
 const showEditor = ref(false)
 const showBackup = ref(false)
@@ -234,9 +233,6 @@ const selectedMonth = computed(() => {
   return months.find((month) => month.key === selectedMonthKey.value) ?? months[months.length - 1]
 })
 const maxRecentTotal = computed(() => getMaxPeriodTotal(recentMonths.value))
-const maxTotal = computed(() =>
-  getMaxPeriodTotal(periodMode.value === 'month' ? monthlyStats.value : yearlyStats.value),
-)
 const periodStats = computed(() => {
   if (periodMode.value === 'year') return yearlyStats.value
 
@@ -258,6 +254,7 @@ function toggleExpand(key: string) {
 
 function editPendingItem(item: MediaItem) {
   editingItem.value = applyMediaStatusChange(item, 'finished')
+  pendingTrigger.value?.focus({ preventScroll: true })
   showPending.value = false
   showEditor.value = true
 }
@@ -328,8 +325,7 @@ async function handleExport(format: ExportFormat) {
 
 <style scoped>
 .stats-view {
-  padding: var(--spacing-md);
-  padding-top: 0;
+  padding: 0 var(--page-gutter) var(--page-gutter);
 }
 
 .stats-header {
@@ -580,22 +576,6 @@ async function handleExport(format: ExportFormat) {
   color: var(--color-primary);
 }
 
-.period-bar-track {
-  height: 8px;
-  background: var(--color-separator);
-  border-radius: 4px;
-  overflow: hidden;
-  margin-bottom: var(--spacing-sm);
-}
-
-.period-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--color-primary), #5856d6);
-  border-radius: 4px;
-  transition: width 0.4s ease;
-  min-width: 4px;
-}
-
 .type-breakdown {
   display: flex;
   flex-wrap: wrap;
@@ -681,10 +661,6 @@ async function handleExport(format: ExportFormat) {
 
 .toggle-works-btn:active {
   opacity: 0.7;
-}
-
-.stats-popup {
-  max-height: 75vh;
 }
 
 .stats-sheet {
@@ -778,5 +754,63 @@ async function handleExport(format: ExportFormat) {
 .data-btn--secondary {
   color: var(--color-primary);
   background: rgba(0, 122, 255, 0.12);
+}
+
+@media (min-width: 720px) {
+  .summary-grid {
+    gap: var(--spacing-md);
+  }
+
+  .summary-card {
+    padding: var(--spacing-md);
+  }
+
+  .period-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .period-card:only-child,
+  .trend-card + .period-list > .period-card:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stats-view {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    gap: var(--spacing-md);
+  }
+
+  .stats-header,
+  .stats-overview,
+  .period-tabs,
+  .loading-text,
+  .empty-state,
+  .period-list {
+    grid-column: 1 / -1;
+  }
+
+  .stats-header,
+  .stats-overview,
+  .period-tabs,
+  .trend-card {
+    margin-bottom: 0;
+  }
+
+  .trend-card {
+    grid-column: 1;
+  }
+
+  .trend-card + :is(.period-list, .empty-state) {
+    grid-column: 2;
+  }
+
+  .trend-card + .period-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>
