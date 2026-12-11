@@ -33,6 +33,13 @@
       <div class="version-list">
         <div class="version-item">
           <div class="version-header">
+            <span class="version-badge">v3.0.3</span>
+            <span class="version-date">26-12-11</span>
+          </div>
+          <p class="version-description">更新响应式设计</p>
+        </div>
+        <div class="version-item">
+          <div class="version-header">
             <span class="version-badge">v3.0.2</span>
             <span class="version-date">26-12-07</span>
           </div>

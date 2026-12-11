@@ -64,15 +64,12 @@ function onToggle() {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: var(--color-background-secondary);
+  background: var(--color-background);
   padding: var(--spacing-md) var(--page-gutter);
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-
-html.dark .app-header {
-  background: var(--color-background);
+  transition: background-color 0.3s ease;
 }
 
 .theme-btn {

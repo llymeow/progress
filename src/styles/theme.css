@@ -1,40 +1,8 @@
 /* ====== Apple Health 风格主题 ====== */
 
-html,
-body {
-  background: var(--color-background-secondary);
-  color: var(--color-text-primary);
-  transition: background-color 0.3s ease, color 0.3s ease;
-}
-
-/* ====== 夜间模式 ====== */
-html.dark,
-html.dark body {
+html {
   background: var(--color-background);
-  color: var(--color-text-primary);
-}
-
-/* ====== App 容器 ====== */
-#app {
-  background: var(--color-background-secondary);
   transition: background-color 0.3s ease;
-}
-
-html.dark #app {
-  background: var(--color-background);
-}
-
-/* ====== 卡片样式 ====== */
-.media-card {
-  background: var(--color-background-card);
-  border: none;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-}
-
-html.dark .media-card {
-  background: var(--color-background-card);
-  border: none;
 }
 
 /* ====== Header ====== */

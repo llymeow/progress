@@ -457,12 +457,12 @@ const deleteMediaById = queueWrite(async (id: string) => {
   display: flex;
   align-items: center;
   gap: var(--spacing-xs);
-  margin-bottom: var(--spacing-sm);
+  margin-bottom: var(--spacing-md);
 }
 
 .page-title {
   flex: 1;
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 700;
   color: var(--color-text-primary);
   letter-spacing: -0.02em;
@@ -562,8 +562,8 @@ const deleteMediaById = queueWrite(async (id: string) => {
   padding: 4px;
   margin-bottom: var(--spacing-sm);
   background: var(--color-background-card);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
 }
 
 .status-tab {
@@ -596,7 +596,7 @@ const deleteMediaById = queueWrite(async (id: string) => {
   line-height: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--color-background-secondary);
 }
 
 .status-tab.active .tab-count {
@@ -627,11 +627,10 @@ const deleteMediaById = queueWrite(async (id: string) => {
   font-weight: 500;
   color: var(--color-text-secondary);
   background: var(--color-background-card);
-  border: 1.5px solid transparent;
+  border: 1px solid var(--color-border);
   border-radius: 16px;
   cursor: pointer;
   transition: all 0.2s ease;
-  box-shadow: var(--shadow-card);
 }
 
 .type-chip.active {
@@ -728,7 +727,8 @@ const deleteMediaById = queueWrite(async (id: string) => {
 .media-list {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-sm);
+  gap: 10px;
+  margin-top: var(--spacing-md);
 }
 
 .media-pagination {
@@ -736,7 +736,12 @@ const deleteMediaById = queueWrite(async (id: string) => {
   align-items: center;
   justify-content: space-between;
   gap: var(--spacing-sm);
+  margin-top: var(--spacing-md);
   margin-bottom: var(--spacing-sm);
+}
+
+.media-pagination + .media-list {
+  margin-top: 0;
 }
 
 .media-pagination button,
@@ -759,6 +764,14 @@ const deleteMediaById = queueWrite(async (id: string) => {
 }
 
 @media (min-width: 720px) {
+  .page-header {
+    margin-bottom: var(--spacing-lg);
+  }
+
+  .page-title {
+    font-size: 32px;
+  }
+
   .status-tabs {
     max-width: 32rem;
   }

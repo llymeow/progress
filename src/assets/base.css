@@ -1,17 +1,17 @@
 /* Apple Health 风格配色系统 */
 :root {
   /* 背景色 */
-  --color-background: #ffffff;
-  --color-background-secondary: #f2f2f7;
+  --color-background: #f4f5f8;
+  --color-background-secondary: #edf0f4;
   --color-background-card: #ffffff;
   
   /* 文字色 */
   --color-text-primary: #1c1c1e;
-  --color-text-secondary: #8e8e93;
-  --color-text-tertiary: #aeaeb2;
+  --color-text-secondary: #656773;
+  --color-text-tertiary: #777985;
   
   /* 边框与分割线 */
-  --color-border: rgba(60, 60, 67, 0.12);
+  --color-border: rgba(60, 60, 67, 0.1);
   --color-separator: rgba(60, 60, 67, 0.08);
   
   /* Apple Health 主题色 */
@@ -29,7 +29,7 @@
   --color-primary-soft: rgba(0, 122, 255, 0.1);
   
   /* 阴影 */
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-card: 0 1px 2px rgba(19, 24, 39, 0.04), 0 3px 12px rgba(19, 24, 39, 0.025);
   --shadow-elevated: 0 10px 40px rgba(0, 0, 0, 0.1);
   
   /* 圆角 */
@@ -48,20 +48,20 @@
 
 /* 深色模式 */
 html.dark {
-  --color-background: #000000;
-  --color-background-secondary: #1c1c1e;
-  --color-background-card: #1c1c1e;
+  --color-background: #141416;
+  --color-background-secondary: #1d1d21;
+  --color-background-card: #252529;
   
   --color-text-primary: #ffffff;
-  --color-text-secondary: #98989d;
-  --color-text-tertiary: #636366;
+  --color-text-secondary: #a5a5af;
+  --color-text-tertiary: #858590;
   
-  --color-border: rgba(255, 255, 255, 0.15);
+  --color-border: rgba(255, 255, 255, 0.1);
   --color-separator: rgba(255, 255, 255, 0.08);
   
   --color-primary-soft: rgba(0, 122, 255, 0.2);
   
-  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-card: 0 1px 4px rgba(0, 0, 0, 0.16);
   --shadow-elevated: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
 
@@ -76,7 +76,7 @@ html.dark {
 body {
   min-height: 100vh;
   color: var(--color-text-primary);
-  background: var(--color-background-secondary);
+  background: var(--color-background);
   transition: color 0.3s ease, background-color 0.3s ease;
   line-height: 1.5;
   font-family:
